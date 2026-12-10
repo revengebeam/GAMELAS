@@ -124,6 +124,67 @@ export function makeEffects(scene) {
   let lastWidth = 0,
     next = 0;
   const keys = new Array(capacity);
+  const slag = new T.InstancedMesh(new T.DodecahedronGeometry(1), finish(0x3b2f28, 0.25, 0.9), 220);
+  slag.frustumCulled = false;
+  scene.add(slag);
+  const hammer = new T.Group(), brush = new T.Group();
+  oval(hammer, 0, 0.03, 0, 0.11, 0.045, 0.045, finish(0x59636b, 0.8, 0.35));
+  oval(hammer, 0, 0.04, 0.13, 0.025, 0.025, 0.25, finish(0x8a5a34, 0.1, 0.7));
+  oval(brush, 0, 0.04, 0, 0.13, 0.025, 0.05, finish(0x8a5a34, 0.1, 0.7));
+  for (let i = 0; i < 18; i++)
+    oval(brush, -0.05 + (i % 9) * 0.0125, 0.018, i < 9 ? -0.012 : 0.012, 0.004, 0.035, 0.004, finish(0xc9ced1, 0.9, 0.3));
+  hammer.visible = brush.visible = false;
+  scene.add(hammer, brush);
+  let chips = [], total = 0;
+  const shiny = new T.Color(0.72, 0.75, 0.78);
+  function place(i, c) {
+    stamp.position.set(c.x, c.y, c.z);
+    stamp.rotation.set(i, i * 2, 0);
+    stamp.scale.set(c.s, c.s * 0.45, c.s);
+    stamp.updateMatrix();
+    slag.setMatrixAt(i, stamp.matrix);
+    slag.instanceMatrix.needsUpdate = true;
+  }
+  function cover() {
+    const m = new T.Matrix4(), p = vec();
+    total = chips.length = 0;
+    for (let i = 0; i < 220 && bead.count; i++) {
+      bead.getMatrixAt(Math.floor((i / 220) * bead.count), m);
+      p.setFromMatrixPosition(m);
+      const spatter = i % 6 === 0;
+      const c = { x: p.x, y: workY + (spatter ? 0.003 : 0.014), z: p.z + (Math.random() - 0.5) * (spatter ? 0.16 : 0.035), s: spatter ? 0.005 : 0.018, on: true };
+      chips.push(c);
+      place(i, c);
+    }
+    slag.count = total = chips.length;
+  }
+  function clean(x, mode, now) {
+    hammer.visible = brush.visible = false;
+    if (mode === 'hide') return 0;
+    const tool = mode === 'chip' ? hammer : brush;
+    tool.visible = true;
+    tool.position.set(x, workY + 0.02, 0);
+    tool.rotation.x = mode === 'chip' ? -Math.random() * 0.4 : 0;
+    chips.forEach((c, i) => {
+      if (!c.on || Math.abs(c.x - x) > 0.09) return;
+      if (mode === 'chip' ? i % 6 === 0 : i % 6 !== 0) return;
+      c.on = false;
+      c.z += (Math.random() < 0.5 ? -1 : 1) * (0.09 + Math.random() * 0.12);
+      c.y = workY + 0.004;
+      if (mode !== 'chip') c.s = 0;
+      place(i, c);
+    });
+    if (mode === 'brush') {
+      const m = new T.Matrix4(), p = vec();
+      for (let i = 0; i < bead.count; i++) {
+        bead.getMatrixAt(i, m);
+        if (Math.abs(p.setFromMatrixPosition(m).x - x) < 0.09) { cooling.delete(i); bead.setColorAt(i, shiny); }
+      }
+      if (bead.instanceColor) bead.instanceColor.needsUpdate = true;
+    }
+    const part = chips.filter((c, i) => (mode === 'chip') === (i % 6 !== 0));
+    return part.length ? 1 - part.filter((c) => c.on).length / part.length : 1;
+  }
   function deposit(x, z, width, now, defect) {
     const key = Math.round(x / 0.006) + ',' + Math.round(z / 0.006);
     let index = cells.get(key);
@@ -145,7 +206,11 @@ export function makeEffects(scene) {
   }
   return {
     bead,
+    cover,
+    clean,
     reset() {
+      slag.count = 0;
+      hammer.visible = brush.visible = false;
       bead.count = 0;
       next = 0;
       keys.fill(undefined);
@@ -189,6 +254,7 @@ export function makeEffects(scene) {
         if (!heat) cooling.delete(index);
       }
       if (bead.instanceColor && cooling.size + bead.count > 0) bead.instanceColor.needsUpdate = true;
+      slag.visible = bead.visible;
       pool.visible = core.visible = active;
       pool.position.copy(position);
       core.position.copy(tip);

@@ -473,7 +473,7 @@ dialog button {
             </select>
             mm</label
           ><label for="amps">Arus <strong id="ampsLabel">100 A</strong></label
-          ><input id="amps" aria-label="Ampere" type="range" min="40" max="200" value="100" /><button
+          ><input id="amps" aria-label="Ampere" type="range" min="40" max="200" value="100" /><p id="safe-amp" role="status"></p><label>Ayunan <select id="weave"><option value="line">Lurus</option><option value="zig">Zig-zag</option><option value="circle">Melingkar</option></select></label><button
             class="cta"
             id="start"
           >
@@ -497,6 +497,7 @@ dialog button {
           <div id="bars"></div>
           <button id="repeat" class="cta">Ulang</button><button id="home">Menu</button>
         </section>
+        <section class="pane side right" data-for="5" hidden><h2>Bersihkan las</h2><p id="cleanText"></p><button id="see" class="cta">Lihat hasil</button></section>
         <div id="hint" role="status"></div>
         <dialog id="prefs">
           <form method="dialog">
@@ -522,6 +523,6 @@ dialog button {
       </section>
     </main>
     <div id="rotate"><span aria-hidden="true">⤾</span><strong>Putar HP</strong></div>
-    <script type="module" src="assets/js/simulation.js?v=2"></script>
+    <script type="module" src="assets/js/simulation.js?v=3"></script>
   </body>
 </html>

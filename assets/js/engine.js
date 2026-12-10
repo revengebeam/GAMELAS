@@ -164,7 +164,7 @@ export function createEngine(state, setAmps) {
           ? 'prep'
           : stage === 2
             ? 'machine'
-            : stage === 4
+            : stage >= 4
               ? 'inspect'
               : choice === 'auto'
                 ? auto
@@ -183,7 +183,7 @@ export function createEngine(state, setAmps) {
     tip.set(x, workY + 0.009 + (stage === 3 && visual ? visual.lift * 0.0008 : 0), z);
     tool.cable.visible = tool.pivot.visible = !hideTool;
     tool.update(tip.x, tip.y, tip.z, w?.rodLeft ?? 1, w?.wristTilt ?? 0, state.dia);
-    worker.root.visible = stage !== 2 && stage !== 4;
+    worker.root.visible = stage !== 2 && stage < 4;
     worker.update(state, w, now / 1000, tool.targets, close || inspect, hideTool, tool.orientations);
     machine.update(state.amps);
     plates.scale.y = state.thick / 3;
@@ -212,8 +212,8 @@ export function createEngine(state, setAmps) {
       const gripHeight = (tool.targets[0].y + tool.targets[1].y) * 0.5 - workY;
       const focusHeight = fitsJoint ? 0.195 : gripHeight * 0.64;
       const distance = fitsJoint ? Math.max(1.15, 2.7 / camera.aspect) : 1;
-      focus.set(track, workY + focusHeight, 0.005);
-      goal.set(track + 0.035, focus.y + (0.68 - focusHeight) * distance, 0.88 * distance);
+      focus.set(track, workY + 0.27, -0.1);
+      goal.set(track + 0.5, workY + 0.85, 1.75 * Math.max(1, 1.6 / camera.aspect));
     }
     if (stage === 0) {
       focus.set(-1.0, 1.16, -0.46);
@@ -255,6 +255,8 @@ export function createEngine(state, setAmps) {
       }
     }
     effects.bead.visible = stage >= 3;
+    if (stageChanged && stage === 5) effects.cover();
+    if (stage !== 5) effects.clean(99, 'hide');
     effects.update(now, dt, stage === 3 && !!visual?.active, tip, quality, canvas.height);
     renderer.shadowMap.autoUpdate = false;
     if (
@@ -324,6 +326,7 @@ export function createEngine(state, setAmps) {
     setQuality,
     dispose,
     deposit: effects.deposit,
+    clean: effects.clean,
     gap: effects.gap,
     choose(name) {
       choice = name;

@@ -186,20 +186,20 @@ export function makeWorkshop(scene) {
     tag.rotation.x = -Math.PI / 2;
   }
   // Ground clamp with a spring, pivot pin and connected return lead.
-  const clamp = group(g, -0.795, 1.024, 0.16);
+  box(g, -0.855, 0.99, 0.16, 0.11, 0.016, 0.11, steel);
+  const clamp = group(g, -0.9, 0.99, 0.16);
   for (const sign of [-1, 1]) {
-    const jaw = box(clamp, -0.015, 0.01 * sign, 0, 0.155, 0.021, 0.042, brass, 0.008);
-    jaw.rotation.z = sign * 0.2;
-    const grip = box(clamp, -0.12, -0.004 * sign, 0, 0.105, 0.028, 0.052, rubber, 0.009);
-    grip.rotation.z = -sign * 0.2;
+    box(clamp, 0.015, 0.016 * sign, 0, 0.1, 0.016, 0.046, brass, 0.004);
+    const grip = box(clamp, -0.095, 0.022 * sign, 0, 0.13, 0.018, 0.052, rubber, 0.007);
+    grip.rotation.z = -sign * 0.12;
   }
   const pin = tube(clamp, -0.058, 0.01, 0.023, 0.019, 0.019, 0.052, bright);
   pin.rotation.x = Math.PI / 2;
   wire(
     g,
     [
-      [-0.943, 1.026, 0.16],
-      [-1.37, 0.94, 0.19],
+      [-1.055, 0.99, 0.16],
+      [-1.38, 0.97, 0.19],
       [-1.46, 0.29, 0.16],
       [-1.59, 0.1, -0.17],
       [-1.64, 0.72, 0.06],

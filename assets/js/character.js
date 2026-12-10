@@ -220,6 +220,8 @@ export function makeWorker(scene) {
   box(baseShirt, 0, 0.251, 0.137, 0.016, 0.5, 0.012, shadows, 0.003);
   for (let i = 0; i < 5; i++) oval(baseShirt, 0, 0.065 + i * 0.088, 0.145, 0.01, 0.01, 0.008, brass);
   const jacket = group(torso);
+  jacket.scale.set(1.035, 1, 1.05);
+  const pockets = group(jacket);
   cut(
     jacket,
     0,
@@ -240,8 +242,8 @@ export function makeWorker(scene) {
   for (const s of [-1, 1]) {
     const collar = box(jacket, s * 0.064, 0.495, 0.09, 0.089, 0.083, 0.025, cloth, 0.008);
     collar.rotation.z = -s * 0.35;
-    box(jacket, s * 0.134, 0.337, 0.126, 0.101, 0.081, 0.017, cloth, 0.014);
-    box(jacket, s * 0.134, 0.371, 0.14, 0.109, 0.022, 0.009, shadows, 0.005);
+    box(pockets, s * 0.134, 0.337, 0.126, 0.101, 0.081, 0.017, cloth, 0.014);
+    box(pockets, s * 0.134, 0.371, 0.14, 0.109, 0.022, 0.009, shadows, 0.005);
   }
   box(jacket, 0, 0.235, 0.142, 0.008, 0.42, 0.009, steel);
   tube(torso, 0, 0.553, 0, 0.071, 0.087, 0.122, skin);
@@ -257,7 +259,10 @@ export function makeWorker(scene) {
   oval(head, 0, 0.108, -0.008, 0.221, 0.144, 0.218, hair);
   const cap = finish(0x384957, 0.08, 0.88);
   oval(head, 0, 0.124, -0.004, 0.232, 0.148, 0.23, cap);
-  oval(head, 0, 0.105, 0.074, 0.225, 0.026, 0.178, cap);
+  const brim = oval(head, 0, 0.105, 0.074, 0.225, 0.026, 0.178, cap);
+  torso.scale.set(1.13, 1.04, 1.03);
+  head.scale.set(0.9, 0.95, 0.96);
+  for (const s of [-1, 1]) oval(torso, s * 0.205, 0.44, 0, 0.15, 0.13, 0.16, cloth);
   const mask = group(head);
   cut(
     mask,
@@ -286,7 +291,7 @@ export function makeWorker(scene) {
     marking.rotation.z = s * -0.28;
   }
   const apron = group(torso);
-  cut(
+  const bib = cut(
     apron,
     0,
     0,
@@ -302,22 +307,14 @@ export function makeWorker(scene) {
     0.75,
     leather,
   );
-  for (const s of [-1, 1]) {
-    wire(
-      apron,
-      [
-        [s * 0.12, 0.401, 0.111],
-        [s * 0.14, 0.49, 0.097],
-        [s * 0.154, 0.512, 0.04],
-        [s * 0.14, 0.48, -0.054],
-      ],
-      0.018,
-      leatherDark,
-    );
-    oval(apron, s * 0.121, 0.389, 0.113, 0.021, 0.021, 0.014, brass);
-  }
-  box(apron, 0, 0.159, 0.174, 0.158, 0.1, 0.015, leatherDark, 0.014);
-  box(apron, 0, 0.203, 0.184, 0.149, 0.008, 0.004, stitch);
+  // celemek hanya panel depan, sedikit di luar jaket
+  bib.geometry.dispose();
+  bib.geometry = new T.LatheGeometry([[.222,-.212],[.215,-.05],[.222,.09],[.25,.29],[.255,.38],[.19,.43]].map(([r,y]) => new T.Vector2(r,y)), 20, -1.1, 2.2);
+  bib.material = leather.clone();
+  bib.material.side = T.DoubleSide;
+  bib.position.z = 0.012;
+  for (const s of [-1, 1]) wire(apron, [[s*.1,.42,.17],[s*.13,.5,.12],[s*.14,.545,.02],[s*.12,.48,-.13]], .013, leatherDark);
+  box(apron, 0, 0.1, 0.2, 0.15, 0.095, 0.012, leatherDark, 0.006);
   cut(
     torso,
     0,
@@ -352,7 +349,7 @@ export function makeWorker(scene) {
     bare = [],
     armCuffs = [];
   for (const s of sides) {
-    const arm = limb(body, 0.082, 0.07, cloth);
+    const arm = limb(body, 0.092, 0.075, cloth);
     arms.push(arm);
     const sleeve = group(arm.bottom);
     cut(
@@ -406,16 +403,18 @@ export function makeWorker(scene) {
         cycle = walking ? w.walkCycle : 0,
         position = walking ? (w.stickX - 125) / 110 : 1,
         bend = prep ? 0 : w?.crouch || 0;
-      const workX = targets ? targets[0].x + 0.08 : -0.52,
+      const workX = targets ? targets[0].x + 0.2 : -0.52,
         wobble = Math.sin(time * 1.7) * 0.005;
       root.position.set(prep ? 0 : workX - (1 - position) * 1.52, 0, prep ? 1.44 : -0.5);
       root.rotation.y = prep ? -0.12 : 0;
-      body.visible = !close && !inspect;
+      body.visible = !inspect;
       torso.position.y = 0.911 + wobble - bend * 0.06 + Math.abs(Math.sin(cycle)) * 0.02;
       torso.rotation.x = 0.02 + bend * 0.44;
       head.rotation.x = 0.02 + bend * 0.14;
       baseShirt.visible = !state.equipped.shirt;
       mask.visible = state.equipped.helmet;
+      brim.visible = !mask.visible;
+      pockets.visible = !state.equipped.apron;
       jacket.visible = state.equipped.shirt;
       apron.visible = state.equipped.apron;
       root.updateWorldMatrix(true, true);
@@ -435,7 +434,7 @@ export function makeWorker(scene) {
         a.set(s * 0.208, 0.445, 0.0);
         torso.localToWorld(a);
         root.worldToLocal(a);
-        b.set(s * 0.282, 0.88 + wobble + swing * 0.034, 0.034 - swing * 0.16);
+        b.set(s * 0.34, 0.9 + wobble + swing * 0.034, 0.034 - swing * 0.16);
         if (prep && state.thumbsUpUntil > time * 1000 && i === 1) b.set(0.35, 1.32, 0.17);
         if (!prep && targets) {
           end.copy(targets[i]);
@@ -533,17 +532,27 @@ export function makeTool(scene) {
     cable,
     orientations,
     update(x, y, z, ratio, tilt, dia) {
+      const pose = Math.floor(((1 - ratio) / 0.76) * 3.99) % 3;
       pivot.position.set(x, y, z);
-      pivot.rotation.set(-0.29, 0, -0.26 + tilt * 0.17);
+      pivot.rotation.set([-0.29, -0.4, -0.2][pose], 0, [-0.26, -0.4, -0.14][pose] + tilt * 0.17);
       const len = 0.165 + 0.13 * ratio;
       rod.position.y = len / 2;
       rod.scale.set(dia / 2.6, len / 0.16, dia / 2.6);
       head.position.set(0.064, len + 0.052, 0);
       pivot.updateWorldMatrix(true, true);
-      contact.forEach((obj, i) => {
-        obj.getWorldPosition(targets[i]);
-        obj.getWorldQuaternion(orientations[i]);
-      });
+      // tangan utama membungkus gagang: sumbu jari = sumbu holder
+      const hx = vec(0, 1, 0).applyQuaternion(holder.getWorldQuaternion(new T.Quaternion()));
+      const hy = vec(-0.2, 0.55, -0.8);
+      hy.addScaledVector(hx, -hy.dot(hx)).normalize();
+      const hz = vec().crossVectors(hx, hy);
+      if (hz.y > 0) { hx.negate(); hz.negate(); }
+      orientations[0].setFromRotationMatrix(new T.Matrix4().makeBasis(hx, hy, hz));
+      holder.localToWorld(targets[0].set(0, 0.025, 0)).sub(vec(0, -0.048, 0.042).applyQuaternion(orientations[0]));
+      const t = targets[0];
+      const goal = [vec(t.x - 0.04, t.y - 0.075, t.z - 0.05), vec(x - 0.3, 1.04, -0.24), vec(t.x + 0.13, t.y - 0.02, t.z - 0.1)][pose];
+      if (targets[1].lengthSq()) targets[1].lerp(goal, 0.08);
+      else targets[1].copy(goal);
+      orientations[1].setFromEuler(new T.Euler(...[[-1.2, 0.3, 0.9], [-1.5, 0, 0.2], [-0.8, -0.4, -0.7]][pose]));
       flexCable();
     },
   };

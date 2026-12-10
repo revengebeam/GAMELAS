@@ -160,6 +160,7 @@ function stage(n) {
     'PANEL MESIN',
     'PENGELASAN',
     'HASIL LATIHAN',
+    'BERSIHKAN LAS',
   ][n];
   Sound.machinePower(n === 2 && !state.paused);
   $('hint').textContent = '';
@@ -222,12 +223,37 @@ function setAmps(value) {
   state.amps = clamp(Math.round(value), 40, 200);
   $('amps').value = state.amps;
   $('ampsLabel').textContent = state.amps + ' A';
+  guide();
+}
+function guide() {
+  const r = IDEAL[state.thick], ok = state.amps >= r.minA && state.amps <= r.maxA;
+  $('safe-amp').textContent = `Aman ${r.minA}–${r.maxA} A (ideal ${r.a} A, Ø ${r.d} mm). ` +
+    (ok ? '✓ Arus aman' : state.amps < r.minA ? '⚠ Terlalu rendah' : '⚠ Terlalu tinggi');
+  $('safe-amp').style.color = ok ? '#9fe0b8' : '#ff9d7d';
 }
 $('amps').oninput = (e) => setAmps(+e.target.value);
-$('thick').onchange = (e) => (state.thick = +e.target.value);
+$('thick').onchange = (e) => {
+  state.thick = +e.target.value;
+  guide();
+};
+guide();
 $('dia').onchange = (e) => (state.dia = +e.target.value);
 $('start').onclick = () => stage(3);
-$('repeat').onclick = () => stage(1);
+$('repeat').onclick = () => stage(2);
+$('see').onclick = () => stage(4);
+let mode = 'chip';
+function scrub(e) {
+  if (state.stage !== 5 || state.paused || !e.buttons) return;
+  const p = engine.castPoint(e.clientX, e.clientY);
+  const done = engine.clean((p.x - 500) * 0.0029, mode);
+  $('cleanText').textContent = (mode === 'chip' ? 'Ketok terak: ' : 'Sikat kawat: ') + Math.round(done * 100) + '%';
+  if (mode === 'chip') Sound.click();
+  if (done < 0.9) return;
+  if (mode === 'chip') mode = 'brush';
+  else $('see').disabled = false;
+}
+$('scene').addEventListener('pointerdown', scrub);
+$('scene').addEventListener('pointermove', scrub);
 $('home').onclick = () => stage(0);
 function meter(value) {
   $('progress').style.width = value + '%';
@@ -235,7 +261,10 @@ function meter(value) {
 }
 function report() {
   const { finalScore, bars, stars } = buildEvaluationReport(state, weld);
-  stage(4);
+  mode = 'chip';
+  $('see').disabled = true;
+  $('cleanText').textContent = 'Ketuk / geser di atas las untuk mengetok terak';
+  stage(5);
   Sound.fanfare();
   $('score').textContent = finalScore + ' / 100';
   $('stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
@@ -289,9 +318,13 @@ function step(dt, now) {
     if (dev > 14) w.offCount++;
     if (w.speed > w.idealSpeed * 1.45) w.fastCount++;
     else if (w.speed < w.idealSpeed * 0.6) w.slowCount++;
+    const k = w.wx * 0.16, weave = $('weave').value;
+    const ox = weave === 'circle' ? Math.cos(k * 2) * 5 : 0,
+      oy = weave === 'zig' ? Math.asin(Math.sin(k)) * 5 : weave === 'circle' ? Math.sin(k * 2) * 6 : 0;
+    w.off = [ox, oy];
     engine.deposit(
-      w.wx,
-      w.wy,
+      w.wx + ox,
+      w.wy + oy,
       clamp(9.5 * Math.pow(w.idealSpeed / Math.max(w.speed, 28), 0.55), 3.6, 20),
       now,
       w.f > 1.25 && Math.random() < 0.04,
@@ -312,7 +345,8 @@ function step(dt, now) {
     meter(100);
     report();
   }
-  return { x: w.wx, y: w.wy, lift: active ? 0 : 7, active };
+  const [vx, vy] = (active && w.off) || [0, 0];
+  return { x: w.wx + vx, y: w.wy + vy, lift: active ? 0 : 7, active };
 }
 function fail() {
   failed = true;
