@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="assets/icons/helm-las.svg" />
+    <title>SMAW Simulator V3 — Full 3D Evolution</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta http-equiv="Cache-Control" content="no-store" />
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/studio.css" />
+    <script type="importmap">
+      { "imports": { "three": "./assets/vendor/three.module.min.js" } }
+    </script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-in">
+        <div class="brand">
+          <div class="brand-logo">
+            <img width="32" height="32" src="assets/icons/helm-las.svg" alt="" />
+          </div>
+          <div>
+            <h1>SMAW <em>SIMULATOR</em></h1>
+            <p>V3 &nbsp;/&nbsp; FULL 3D EVOLUTION</p>
+          </div>
+        </div>
+        <div class="top-right">
+          <div class="overall-prog">
+            <span id="overallPctText">Tahap 1/4</span>
+            <div class="overall-bar"><div class="overall-fill" id="overallFill"></div></div>
+          </div>
+          <button id="btnMute" class="btn-ghost" aria-label="Matikan suara" title="Matikan suara">
+            <i
+              class="icon"
+              style="mask-image: url('assets/icons/volume-2.svg')"
+              aria-hidden="true"
+            ></i></button
+          ><button id="settingsOpen" class="btn-ghost" aria-haspopup="dialog">
+            <i class="icon" style="mask-image: url('assets/icons/settings-2.svg')" aria-hidden="true"></i
+            ><span>Grafis</span><b id="qualityBadge">Medium</b>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="stepper" aria-label="Tahapan simulasi">
+      <div class="step-pill active" id="st1"><span class="num">01</span><span>Persiapan APD</span></div>
+      <div class="step-pill" id="st2"><span class="num">02</span><span>Pengaturan mesin</span></div>
+      <div class="step-pill" id="st3"><span class="num">03</span><span>Proses pengelasan</span></div>
+      <div class="step-pill" id="st4"><span class="num">04</span><span>Evaluasi hasil</span></div>
+    </nav>
+
+    <main>
+      <!-- ==================== STAGE 1: PPE ==================== -->
+      <section id="sec1" class="panel">
+        <div class="sec-head">
+          <div>
+            <div class="station">MODUL PRAKTIK <span>/</span> 01</div>
+            <h2>Persiapan APD</h2>
+            <p>Lengkapi alat pelindung diri sebelum memasuki area pengelasan.</p>
+          </div>
+        </div>
+        <div class="ppe-layout">
+          <div class="stage-center" id="ppeDropStage">
+            <div class="viewport" id="ppeView">
+              <canvas id="ppeCanvas" width="460" height="395"></canvas>
+              <div class="viewport-info">
+                <span class="live-dot"></span><span class="view-name">Ruang APD</span>
+              </div>
+              <button type="button" class="expand" aria-label="Layar penuh" title="Layar penuh">
+                <i
+                  class="icon"
+                  style="mask-image: url('assets/icons/maximize.svg')"
+                  aria-hidden="true"
+                ></i></button
+              ><button type="button" class="body-point" data-zone="head" aria-label="Pasang pada Kepala">
+                <span>+</span><small>Kepala</small></button
+              ><button type="button" class="body-point" data-zone="torso" aria-label="Pasang pada Badan">
+                <span>+</span><small>Badan</small></button
+              ><button type="button" class="body-point" data-zone="hands" aria-label="Pasang pada Tangan">
+                <span>+</span><small>Tangan</small></button
+              ><button type="button" class="body-point" data-zone="feet" aria-label="Pasang pada Kaki">
+                <span>+</span><small>Kaki</small>
+              </button>
+            </div>
+            <div class="stage-overlay-bar">
+              <i
+                class="icon"
+                style="mask-image: url('assets/icons/mouse-pointer-2.svg')"
+                aria-hidden="true"
+              ></i
+              ><span id="ppeHint">Pilih perlengkapan, lalu ketuk bagian tubuh pekerja.</span>
+            </div>
+          </div>
+          <aside class="inventory">
+            <div class="inventory-heading">
+              <div class="kicker">PERLENGKAPAN</div>
+              <h3>Pilih APD</h3>
+              <span id="ppeCountBadge" class="badge">0 / 5 Terpasang</span>
+            </div>
+            <div class="inventory-grid">
+              <div id="ppeLeft" class="ppe-col"></div>
+              <div id="ppeRight" class="ppe-col"></div>
+            </div>
+            <div class="verify">
+              <div class="score-line">
+                <span id="ppeScoreBadge">Skor APD: 100</span><span id="globalPpeScore">APD: 0/5</span>
+              </div>
+              <button id="btnCheckSafety" type="button" class="btn-primary" disabled>
+                Periksa keselamatan</button
+              ><button class="btn-primary hide" id="btnToMachine">Lanjut ke mesin las →</button>
+            </div>
+          </aside>
+        </div>
+        <div class="ppe-edu-box" id="ppeEduBox">
+          <i class="icon" style="mask-image: url('assets/icons/shield-check.svg')" aria-hidden="true"></i>
+          <div>
+            <strong id="ppeEduTitle">Panduan keselamatan</strong>
+            <div id="ppeEduText">
+              Temukan lima APD yang sesuai untuk melindungi pekerja virtual. Tiga pilihan lainnya merupakan
+              jebakan.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STAGE 2: MACHINE ==================== -->
+      <section id="sec2" class="panel hide">
+        <div class="sec-head">
+          <div>
+            <div class="station">MODUL PRAKTIK <span>/</span> 02</div>
+            <h2>Pengaturan mesin</h2>
+            <p>
+              Tentukan ketebalan plat baja, diameter elektroda E6013, dan atur arus ampere menggunakan knob
+              putar atau slider.
+            </p>
+          </div>
+          <button class="btn-ghost" id="btnBackPpe" type="button">← Kembali ke APD</button>
+        </div>
+
+        <div class="machine-grid">
+          <div>
+            <div class="machine-canvas-wrap">
+              <div class="viewport" id="machineView">
+                <canvas id="machineCanvas" width="600" height="320"></canvas>
+                <div class="viewport-info">
+                  <span class="live-dot"></span><span class="view-name">Panel inverter</span>
+                </div>
+                <button type="button" class="expand" aria-label="Layar penuh" title="Layar penuh">
+                  <i
+                    class="icon"
+                    style="mask-image: url('assets/icons/maximize.svg')"
+                    aria-hidden="true"
+                  ></i>
+                </button>
+              </div>
+            </div>
+            <div class="preview-canvas-wrap">
+              <canvas id="arcPreviewCanvas" width="600" height="170"></canvas>
+            </div>
+          </div>
+
+          <div class="controls-card">
+            <div class="ctrl-group">
+              <div class="ctrl-label">
+                <span>1. Ketebalan Plat Baja</span><span class="badge" id="badgeThick">3 mm</span>
+              </div>
+              <div class="seg-btns" id="thickBtns">
+                <button class="seg-btn" data-v="2" type="button">2 mm<small>Plat Tipis</small></button>
+                <button class="seg-btn sel" data-v="3" type="button">3 mm<small>Standar</small></button>
+                <button class="seg-btn" data-v="6" type="button">6 mm<small>Plat Tebal</small></button>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="ctrl-label">
+                <span>2. Diameter Elektroda (E6013)</span><span class="badge" id="badgeDia">2.6 mm</span>
+              </div>
+              <div class="seg-btns" id="diaBtns">
+                <button class="seg-btn" data-v="2.0" type="button">2.0 mm<small>Arus rendah</small></button>
+                <button class="seg-btn sel" data-v="2.6" type="button">
+                  2.6 mm<small>Serbaguna</small>
+                </button>
+                <button class="seg-btn" data-v="3.2" type="button">
+                  3.2 mm<small>Penetrasi dalam</small>
+                </button>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="ctrl-label">
+                <span>3. Besaran Arus Pengelasan</span
+                ><span style="font-size: 0.77rem; color: var(--mut)">Putar knob atau geser slider</span>
+              </div>
+              <div class="amp-dial-row">
+                <div class="knob-wrap">
+                  <div class="knob" id="ampKnob" title="Seret atas/bawah untuk memutar knob">
+                    <div class="knob-pointer" id="ampKnobPtr"></div>
+                  </div>
+                  <small style="font-size: 0.7rem; color: var(--mut)">Knob Digital</small>
+                </div>
+                <div style="flex: 1">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+                    <div class="amp-digital" id="ampDigital">100 A</div>
+                    <div style="display: flex; gap: 4px">
+                      <button class="btn-ghost" id="ampMinus" type="button">−5A</button>
+                      <button class="btn-ghost" id="ampPlus" type="button">+5A</button>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    aria-label="Arus simulasi"
+                    id="ampSlider"
+                    min="40"
+                    max="200"
+                    step="1"
+                    value="100"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="tech-box" id="techExplain"></div>
+
+            <div style="margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap">
+              <button
+                class="btn-primary"
+                id="btnStartWeld"
+                type="button"
+                style="flex: 1; justify-content: center"
+              >
+                Mulai simulasi →
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STAGE 3: CINEMATIC WELDING ==================== -->
+      <section id="sec3" class="panel hide">
+        <div class="sec-head" style="margin-bottom: 10px">
+          <div>
+            <div class="station">MODUL PRAKTIK <span>/</span> 03</div>
+            <h2>Proses pengelasan</h2>
+            <p id="weldSubPrompt">Memasuki bengkel pengelasan...</p>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+            <span class="badge" id="weldParamTag">Plat 3mm • E6013 Ø2.6mm • 100A</span>
+            <button class="btn-ghost" id="btnReplayIntro" type="button">Ulangi latihan</button>
+          </div>
+        </div>
+
+        <div class="weld-stage-wrap">
+          <div class="weld-tools">
+            <label
+              >Kamera
+              <select id="viewChoice">
+                <option value="auto">Otomatis</option>
+                <option value="wide">Bengkel</option>
+                <option value="medium">Meja kerja</option>
+                <option value="close">Kedua tangan</option>
+                <option value="inspect">Inspeksi rigi</option>
+              </select></label
+            ><button class="btn-ghost" id="resetCam">
+              <i class="icon" style="mask-image: url('assets/icons/focus.svg')" aria-hidden="true"></i>Reset
+              kamera</button
+            ><button class="btn-ghost" id="toggleHud">
+              <i class="icon" style="mask-image: url('assets/icons/eye.svg')" aria-hidden="true"></i>HUD
+              aktif
+            </button>
+          </div>
+          <div class="weld-top-bar">
+            <div class="scene-tag" id="sceneTag">ADEGAN 1 — WIDE SHOT</div>
+            <div class="coach-toast" id="coachToast">
+              Pekerja mengenakan APD lengkap memasuki area meja pengelasan...
+            </div>
+          </div>
+
+          <div class="viewport" id="weldView">
+            <canvas id="weldCanvas" width="900" height="460"></canvas>
+            <div class="viewport-info">
+              <span class="live-dot"></span><span class="view-name">Bengkel</span>
+            </div>
+            <button type="button" class="expand" aria-label="Layar penuh" title="Layar penuh">
+              <i class="icon" style="mask-image: url('assets/icons/maximize.svg')" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <div class="weld-hud">
+            <div class="hud-cell">
+              <div class="hud-lbl">Kecepatan Gerak</div>
+              <div class="hud-val" id="hudSpeed">–</div>
+              <div class="meter"><div class="meter-fill" id="barSpeed"></div></div>
+            </div>
+            <div class="hud-cell">
+              <div class="hud-lbl">Kestabilan Tangan</div>
+              <div class="hud-val" id="hudSteady">100%</div>
+              <div class="meter"><div class="meter-fill" id="barSteady" style="width: 100%"></div></div>
+            </div>
+            <div class="hud-cell">
+              <div class="hud-lbl">Jarak Busur</div>
+              <div class="hud-val" id="hudArc">Siap</div>
+              <div class="meter"><div class="meter-fill" id="barArc" style="width: 100%"></div></div>
+            </div>
+            <div class="hud-cell">
+              <div class="hud-lbl">Kelurusan Jalur</div>
+              <div class="hud-val" id="hudStraight">100%</div>
+              <div class="meter"><div class="meter-fill" id="barStraight" style="width: 100%"></div></div>
+            </div>
+            <div class="hud-cell">
+              <div class="hud-lbl">Progres Jalur</div>
+              <div class="hud-val" id="hudProg">0%</div>
+              <div class="meter"><div class="meter-fill" id="barProg"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          style="
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+          "
+        >
+          <span style="font-size: 0.82rem; color: var(--mut)"
+            >Kontrol: Tahan klik / sentuh di titik <b>MULAI</b> (kiri garis kuning), lalu tarik perlahan dan
+            konsisten ke kanan hingga <b>SELESAI</b>.</span
+          >
+          <button class="btn-primary hide" id="btnViewReport" type="button">
+            Lihat laporan evaluasi →
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== STAGE 4: REPORT ==================== -->
+      <section id="sec4" class="panel hide">
+        <div class="sec-head">
+          <div>
+            <div class="station">MODUL PRAKTIK <span>/</span> 04</div>
+            <h2>Evaluasi hasil</h2>
+            <p id="reportMeta">Evaluasi Lengkap K3, Kalibrasi Mesin, dan Kualitas Rigi Las SMAW</p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button class="btn-secondary" id="btnRetryMachine" type="button">Ulangi dari mesin</button>
+            <button class="btn-primary" id="btnRetryAll" type="button">Ulangi dari APD</button>
+          </div>
+        </div>
+
+        <div class="report-paper">
+          <div class="report-top">
+            <div class="score-ring" id="scoreRing" style="--pct: 0">
+              <div class="score-ring-in">
+                <div class="score-num" id="finalScore">0</div>
+                <div class="score-sub">NILAI AKHIR / 100</div>
+              </div>
+            </div>
+            <div>
+              <span class="badge" id="predikatBadge">PREDIKAT</span>
+              <h3 id="reportHeadline" style="margin: 8px 0 4px; font-size: 1.25rem">Hasil Evaluasi</h3>
+              <p id="reportSummary" style="margin: 0; color: var(--mut); font-size: 0.91rem"></p>
+            </div>
+          </div>
+
+          <div class="bead-inspect-wrap">
+            <div
+              style="
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 6px;
+                font-size: 0.82rem;
+                color: var(--mut);
+              "
+            >
+              <span><strong>Inspeksi Visual Rigi Las</strong> (Hasil Sambungan Plat Baja Anda)</span>
+              <span id="inspectMeta"></span>
+            </div>
+            <div class="viewport" id="reportView">
+              <canvas id="inspectCanvas" width="840" height="140"></canvas>
+              <div class="viewport-info">
+                <span class="live-dot"></span><span class="view-name">Inspeksi rigi</span>
+              </div>
+              <button type="button" class="expand" aria-label="Layar penuh" title="Layar penuh">
+                <i class="icon" style="mask-image: url('assets/icons/maximize.svg')" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="chart-panel">
+            <div style="font-weight: 800; font-size: 0.9rem; margin-bottom: 8px">
+              📊 Grafik Penilaian Kompetensi
+            </div>
+            <div id="scoreChart"></div>
+          </div>
+
+          <div class="eval-cols">
+            <div class="eval-box" style="border-left: 4px solid var(--ok)">
+              <h3>✅ Hasil yang Sudah Benar</h3>
+              <ul class="eval-list" id="listGood"></ul>
+            </div>
+            <div class="eval-box" style="border-left: 4px solid var(--bad)">
+              <h3>⚠️ Kesalahan &amp; Penyebab Teknis</h3>
+              <ul class="eval-list" id="listBad"></ul>
+            </div>
+            <div class="eval-box" style="border-left: 4px solid var(--acc)">
+              <h3>🛠️ Rekomendasi Perbaikan &amp; Tips</h3>
+              <ul class="eval-list" id="listTips"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="settings">
+      <div class="settings-head">
+        <h2>Pengaturan grafis</h2>
+        <button class="btn-ghost" id="settingsClose" aria-label="Tutup">×</button>
+      </div>
+      <label for="quality">Kualitas tampilan</label
+      ><select id="quality">
+        <option>Low</option>
+        <option selected>Medium</option>
+        <option>High</option>
+      </select>
+      <p id="qualityHelp"></p>
+      <small id="rendererInfo">Memuat tampilan bengkel…</small>
+    </dialog>
+    <footer><span>SMAW SIMULATOR &nbsp;/&nbsp; V3</span><span>Latihan bengkel virtual</span></footer>
+    <script defer src="assets/js/simulation.js"></script>
+  </body>
+</html>

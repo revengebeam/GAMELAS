@@ -1,0 +1,335 @@
+
+:root{
+  --bg:#090c12;
+  --navy:#0e1420;
+  --panel:#131a26;
+  --card:#182130;
+  --elev:#202b3e;
+  --line:#2c394f;
+  --line-bright:#3e4f6c;
+  --fg:#f1f5f9;
+  --mut:#94a3b8;
+  --acc:#ff6b1a;
+  --acc2:#ff922b;
+  --acc-glow:rgba(255,107,26,.36);
+  --yel:#ffd43b;
+  --cyan:#38bdf8;
+  --ok:#22c55e;
+  --ok-bg:rgba(34,197,94,.14);
+  --bad:#ef4444;
+  --bad-bg:rgba(239,68,68,.15);
+  --warn:#f59e0b;
+  --warn-bg:rgba(245,158,11,.15);
+}
+*{box-sizing:border-box}
+html,body{
+  margin:0;padding:0;min-height:100vh;overflow-x:hidden;
+  background:var(--bg);color:var(--fg);
+  font:15px/1.5 "Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+}
+body{
+  background:
+    radial-gradient(circle at 12% 0%, rgba(255,107,26,.11), transparent 38%),
+    radial-gradient(circle at 88% 8%, rgba(56,189,248,.08), transparent 36%),
+    linear-gradient(180deg, #0c111b 0%, #070a10 100%);
+}
+
+/* ==================== HEADER & STEPPER ==================== */
+.topbar{
+  position:sticky;top:0;z-index:40;
+  background:rgba(11,16,26,.88);
+  backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+  box-shadow:0 6px 24px rgba(0,0,0,.38);
+}
+.topbar-in{
+  max-width:1200px;margin:0 auto;padding:10px 16px;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-logo{
+  width:42px;height:42px;border-radius:11px;flex-shrink:0;
+  background:linear-gradient(135deg,#ff7a29,#c94206);
+  border:1px solid rgba(255,255,255,.18);
+  display:grid;place-items:center;
+  box-shadow:0 4px 18px var(--acc-glow);
+}
+.brand h1{margin:0;font-size:1.12rem;font-weight:800;letter-spacing:.2px;line-height:1.2}
+.brand p{margin:1px 0 0;font-size:.76rem;color:var(--mut)}
+.top-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+.overall-prog{
+  display:flex;align-items:center;gap:8px;
+  background:var(--card);border:1px solid var(--line);border-radius:999px;
+  padding:5px 12px;font-size:.76rem;font-weight:700;color:var(--mut);
+}
+.overall-bar{width:76px;height:6px;border-radius:99px;background:#0a0e16;overflow:hidden}
+.overall-fill{height:100%;width:25%;background:linear-gradient(90deg,var(--acc),var(--yel));transition:width .35s ease}
+
+.btn-ghost{
+  background:var(--elev);color:var(--fg);border:1px solid var(--line);
+  border-radius:9px;padding:7px 12px;font:inherit;font-size:.82rem;font-weight:600;
+  cursor:pointer;transition:.16s;display:inline-flex;align-items:center;gap:6px;
+}
+.btn-ghost:hover{border-color:var(--acc);background:#28354b}
+
+.stepper{
+  max-width:1200px;margin:12px auto 0;padding:0 16px;
+  display:grid;grid-template-columns:repeat(4,1fr);gap:10px;
+}
+.step-pill{
+  position:relative;overflow:hidden;
+  background:rgba(19,26,38,.85);border:1px solid var(--line);border-radius:11px;
+  padding:9px 12px;display:flex;align-items:center;gap:9px;
+  font-size:.82rem;font-weight:600;color:var(--mut);transition:.25s;
+}
+.step-pill::after{
+  content:"";position:absolute;left:0;bottom:0;height:2px;width:0%;
+  background:var(--acc);transition:width .3s ease;
+}
+.step-pill .num{
+  width:24px;height:24px;border-radius:7px;background:var(--elev);
+  display:grid;place-items:center;font-weight:800;font-size:.76rem;flex-shrink:0;
+}
+.step-pill.active{border-color:var(--acc);color:#fff;background:rgba(255,107,26,.12);box-shadow:0 4px 16px rgba(255,107,26,.12)}
+.step-pill.active::after{width:100%}
+.step-pill.active .num{background:var(--acc);color:#fff}
+.step-pill.done{border-color:rgba(34,197,94,.55);color:#bbf7d0}
+.step-pill.done::after{width:100%;background:var(--ok)}
+.step-pill.done .num{background:var(--ok);color:#062814}
+
+/* ==================== LAYOUT & COMMON ==================== */
+main{max-width:1200px;margin:0 auto;padding:14px 16px 36px}
+.hide{display:none !important}
+.panel{
+  background:rgba(19,26,38,.9);
+  backdrop-filter:blur(10px);
+  border:1px solid var(--line);border-radius:16px;
+  padding:18px;box-shadow:0 16px 40px rgba(0,0,0,.45);
+  animation:panelIn .28s ease;
+}
+@keyframes panelIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.sec-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.sec-head h2{margin:0;font-size:1.22rem;font-weight:800;display:flex;align-items:center;gap:8px}
+.sec-head p{margin:3px 0 0;color:var(--mut);font-size:.87rem}
+
+.badge{
+  display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;
+  font-size:.78rem;font-weight:700;background:var(--elev);border:1px solid var(--line);
+}
+.badge.ok{background:var(--ok-bg);border-color:var(--ok);color:#86efac}
+.badge.warn{background:var(--warn-bg);border-color:var(--warn);color:#fde047}
+.badge.bad{background:var(--bad-bg);border-color:var(--bad);color:#fca5a5}
+
+.btn-primary{
+  background:linear-gradient(135deg,#ff7a29,#e04f09);color:#fff;border:0;
+  border-radius:10px;padding:12px 20px;font:inherit;font-weight:700;cursor:pointer;
+  box-shadow:0 6px 20px var(--acc-glow);transition:.16s;display:inline-flex;align-items:center;gap:8px;
+}
+.btn-primary:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.08)}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+.btn-secondary{
+  background:var(--elev);color:var(--fg);border:1px solid var(--line);
+  border-radius:10px;padding:11px 16px;font:inherit;font-weight:600;cursor:pointer;transition:.16s;
+}
+.btn-secondary:hover{border-color:var(--acc)}
+
+/* ==================== STAGE 1: PPE ==================== */
+.ppe-layout{display:grid;grid-template-columns:280px 1fr 280px;gap:14px;align-items:stretch}
+.ppe-col{display:flex;flex-direction:column;gap:8px}
+.ppe-card{
+  background:var(--card);border:2px solid var(--line);border-radius:12px;
+  padding:10px 11px;cursor:grab;user-select:none;touch-action:none;
+  display:flex;align-items:center;gap:10px;transition:.16s;position:relative;
+}
+.ppe-card:hover{border-color:var(--acc);transform:translateY(-1px)}
+.ppe-card.selected{border-color:var(--yel);background:rgba(255,212,59,.1);box-shadow:0 0 0 2px rgba(255,212,59,.22)}
+.ppe-card.equipped{border-color:var(--ok);background:var(--ok-bg);cursor:default;opacity:.9}
+.ppe-card.trap-caught{border-color:var(--bad);background:var(--bad-bg)}
+.ppe-icon{
+  width:42px;height:42px;border-radius:10px;background:var(--elev);
+  display:grid;place-items:center;font-size:22px;flex-shrink:0;border:1px solid var(--line);
+}
+.ppe-info{flex:1;min-width:0}
+.ppe-name{font-weight:700;font-size:.87rem;line-height:1.25}
+.ppe-slot{font-size:.73rem;color:var(--mut);margin-top:2px}
+.ppe-status{font-size:.71rem;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--elev);color:var(--mut)}
+.ppe-card.equipped .ppe-status{background:var(--ok);color:#052e16}
+.ppe-card.trap-caught .ppe-status{background:var(--bad);color:#fff}
+
+.stage-center{
+  background:radial-gradient(circle at 50% 30%, #222e42 0%, #0f141e 80%);
+  border:2px solid var(--line);border-radius:14px;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-height:460px;
+}
+.stage-center.drag-over{border-color:var(--yel);box-shadow:inset 0 0 36px rgba(255,212,59,.18)}
+.stage-center.shake{animation:shake .38s ease}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+#ppeCanvas{width:100%;height:395px;display:block;touch-action:none;cursor:pointer}
+.stage-overlay-bar{
+  width:100%;padding:10px 14px;background:rgba(10,14,22,.9);border-top:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+}
+.ppe-edu-box{
+  margin-top:12px;padding:12px 15px;border-radius:12px;border-left:4px solid var(--acc);
+  background:var(--card);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.ppe-edu-box.ok{border-left-color:var(--ok);background:var(--ok-bg)}
+.ppe-edu-box.bad{border-left-color:var(--bad);background:var(--bad-bg)}
+
+.drag-ghost{
+  position:fixed;z-index:999;pointer-events:none;transform:translate(-50%,-50%) scale(1.06);
+  background:rgba(24,33,48,.96);border:2px solid var(--yel);border-radius:12px;
+  padding:8px 13px;display:flex;align-items:center;gap:8px;
+  box-shadow:0 14px 32px rgba(0,0,0,.6);font-weight:700;font-size:.86rem;
+}
+
+/* ==================== STAGE 2: WELDING MACHINE ==================== */
+.machine-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;align-items:start}
+.machine-canvas-wrap{
+  background:radial-gradient(circle at 30% 20%, #1d2738 0%, #0d121c 85%);
+  border:1px solid var(--line);border-radius:14px;overflow:hidden;
+}
+#machineCanvas{width:100%;height:320px;display:block}
+.preview-canvas-wrap{
+  margin-top:12px;background:#0b1018;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+}
+#arcPreviewCanvas{width:100%;height:170px;display:block}
+
+.controls-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.ctrl-group{margin-bottom:15px}
+.ctrl-label{font-weight:700;font-size:.86rem;margin-bottom:7px;display:flex;justify-content:space-between;align-items:center}
+.seg-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.seg-btn{
+  background:var(--elev);border:2px solid var(--line);color:var(--fg);
+  border-radius:10px;padding:9px 8px;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;transition:.16s;text-align:center;
+}
+.seg-btn:hover{border-color:var(--line-bright)}
+.seg-btn small{display:block;font-weight:500;font-size:.72rem;color:var(--mut)}
+.seg-btn.sel{border-color:var(--acc);background:rgba(255,107,26,.16);color:#fff;box-shadow:0 0 0 1px rgba(255,107,26,.25)}
+
+.amp-dial-row{
+  display:flex;align-items:center;gap:14px;
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;
+}
+.knob-wrap{display:flex;flex-direction:column;align-items:center;gap:5px;flex-shrink:0}
+.knob{
+  width:82px;height:82px;border-radius:50%;
+  background:
+    radial-gradient(circle at 35% 28%, #526075, #1e2633 68%, #10151e 100%);
+  border:3px solid #49576e;
+  box-shadow:0 8px 18px rgba(0,0,0,.6), inset 0 2px 5px rgba(255,255,255,.16);
+  position:relative;cursor:ns-resize;touch-action:none;user-select:none;
+}
+.knob::before{
+  content:"";position:absolute;inset:-7px;border-radius:50%;
+  border:2px dashed rgba(255,107,26,.35);pointer-events:none;
+}
+.knob-pointer{
+  position:absolute;left:50%;top:8px;width:4px;height:22px;margin-left:-2px;
+  background:var(--acc);border-radius:2px;transform-origin:2px 33px;
+  box-shadow:0 0 10px var(--acc);
+}
+.amp-digital{
+  font-family:"Consolas","Courier New",monospace;font-size:1.95rem;font-weight:800;
+  color:#ff8033;background:#070a0f;border:2px solid #2b374b;border-radius:9px;
+  padding:4px 12px;letter-spacing:2px;text-shadow:0 0 12px rgba(255,107,26,.65);
+  display:inline-block;min-width:110px;text-align:center;
+}
+input[type=range]{width:100%;accent-color:var(--acc);cursor:pointer;margin-top:8px;height:6px}
+.tech-box{
+  border-radius:11px;padding:12px;font-size:.85rem;border:1px solid var(--line);
+  background:var(--panel);margin-top:10px;transition:.2s;
+}
+.tech-box.ok{border-color:var(--ok);background:var(--ok-bg)}
+.tech-box.warn{border-color:var(--warn);background:var(--warn-bg)}
+.tech-box.bad{border-color:var(--bad);background:var(--bad-bg)}
+
+/* ==================== STAGE 3: CINEMATIC WELDING ==================== */
+.weld-stage-wrap{
+  background:#070a10;border:1px solid var(--line);border-radius:14px;overflow:hidden;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.04);
+}
+.weld-top-bar{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:9px 13px;background:rgba(14,20,32,.96);border-bottom:1px solid var(--line);
+}
+.scene-tag{
+  display:inline-flex;align-items:center;gap:7px;
+  background:rgba(255,212,59,.1);border:1px solid rgba(255,212,59,.35);
+  border-radius:8px;padding:5px 11px;font-size:.78rem;font-weight:800;color:var(--yel);letter-spacing:.3px;
+}
+.coach-toast{
+  background:var(--card);border:1px solid var(--line-bright);
+  border-radius:9px;padding:6px 13px;font-size:.83rem;font-weight:600;
+  transition:.2s;max-width:560px;
+}
+.coach-toast.bad{border-color:var(--bad);background:var(--bad-bg);color:#fecaca}
+.coach-toast.ok{border-color:var(--ok);background:var(--ok-bg);color:#bbf7d0}
+
+#weldCanvas{
+  width:100%;height:auto;aspect-ratio:900/460;display:block;
+  touch-action:none;cursor:crosshair;background:#080b11;
+}
+
+.weld-hud{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:10px 12px;
+  background:rgba(14,20,32,.98);border-top:1px solid var(--line);
+}
+.hud-cell{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.hud-lbl{font-size:.69rem;color:var(--mut);text-transform:uppercase;letter-spacing:.45px;font-weight:700}
+.hud-val{font-size:.88rem;font-weight:800;margin-top:2px}
+.meter{height:6px;border-radius:4px;background:#0a0e16;overflow:hidden;margin-top:6px}
+.meter-fill{height:100%;width:0%;background:var(--ok);transition:width .12s, background .15s}
+
+/* ==================== STAGE 4: REPORT DASHBOARD ==================== */
+.report-paper{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;
+}
+.report-top{
+  display:grid;grid-template-columns:185px 1fr;gap:18px;align-items:center;
+  padding-bottom:16px;border-bottom:1px solid var(--line);
+}
+.score-ring{
+  width:156px;height:156px;border-radius:50%;margin:0 auto;display:grid;place-items:center;
+  background:conic-gradient(var(--acc) calc(var(--pct,0)*1%), #222d40 0);
+  box-shadow:0 0 28px rgba(255,107,26,.18);
+}
+.score-ring-in{
+  width:126px;height:126px;border-radius:50%;background:var(--panel);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+.score-num{font-size:2.45rem;font-weight:900;line-height:1;color:var(--acc)}
+.score-sub{font-size:.73rem;color:var(--mut);margin-top:3px;font-weight:700}
+.bead-inspect-wrap{
+  margin:14px 0;background:#0b0f17;border:1px solid var(--line);border-radius:12px;padding:11px;
+}
+#inspectCanvas{width:100%;height:140px;display:block;border-radius:8px}
+
+.chart-panel{
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px;margin:14px 0;
+}
+.chart-row{display:grid;grid-template-columns:155px 1fr 48px;gap:10px;align-items:center;margin:7px 0;font-size:.82rem}
+.chart-track{height:10px;background:#0b0f17;border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.chart-fill{height:100%;border-radius:99px;transition:width .5s ease}
+
+.eval-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px}
+.eval-box{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:13px}
+.eval-box h3{margin:0 0 8px;font-size:.95rem;display:flex;align-items:center;gap:6px}
+.eval-list{margin:0;padding-left:18px;font-size:.86rem}
+.eval-list li{margin-bottom:6px}
+
+@media (max-width:960px){
+  .ppe-layout{grid-template-columns:1fr}
+  .stage-center{order:-1;min-height:380px}
+  #ppeCanvas{height:320px}
+  .machine-grid{grid-template-columns:1fr}
+  .weld-hud{grid-template-columns:repeat(2,1fr)}
+  .report-top{grid-template-columns:1fr;text-align:center}
+}
+@media (max-width:600px){
+  .stepper{grid-template-columns:repeat(2,1fr)}
+  .chart-row{grid-template-columns:120px 1fr 42px;font-size:.76rem}
+}

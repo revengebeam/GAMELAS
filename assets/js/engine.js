@@ -1,0 +1,341 @@
+import * as T from 'three';
+import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
+import { vec } from './model.js';
+import { makeWorkshop, makeMachine, workY, seamX, seamZ, scaleX, scaleZ } from './workshop.js';
+import { makeWorker, makeTool } from './character.js';
+import { makeEffects } from './effects.js';
+import { createBloom } from './bloom.js';
+
+const profiles = {
+  Low: { ratio: 0.85, shadow: 256, sparks: 32, smoke: 8 },
+  Medium: { ratio: 1.35, shadow: 1024, sparks: 85, smoke: 23 },
+  High: { ratio: 1.9, shadow: 2048, sparks: 160, smoke: 42 },
+};
+const views = {
+  prep: 'Ruang APD',
+  machine: 'Panel inverter',
+  wide: 'Bengkel',
+  medium: 'Meja kerja',
+  close: 'Kedua tangan',
+  inspect: 'Inspeksi rigi',
+};
+const $ = (id) => document.getElementById(id);
+export function createEngine(state, setAmps) {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'three-surface';
+  canvas.setAttribute('aria-hidden', 'true');
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    powerPreference: 'high-performance',
+  });
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene();
+  scene.background = new T.Color(0x63747b);
+  scene.fog = new T.FogExp2(0x73838a, 0.048);
+  const pmrem = new T.PMREMGenerator(renderer),
+    room = new RoomEnvironment(),
+    env = pmrem.fromScene(room, 0.035);
+  pmrem.dispose();
+  room.dispose();
+  scene.environment = env.texture;
+  const sky = new T.HemisphereLight(0xe5f0f2, 0xaa9279, 1.26);
+  scene.add(sky);
+  const key = new T.DirectionalLight(0xffe8b9, 3.15);
+  key.position.set(-3.1, 5.7, 3.3);
+  key.castShadow = true;
+  Object.assign(key.shadow.camera, { left: -3.5, right: 3.5, top: 3.4, bottom: -3.4, far: 14 });
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.normalBias = 0.009;
+  key.shadow.bias = -0.0003;
+  scene.add(key);
+  const rim = new T.DirectionalLight(0xbddef9, 1.72);
+  rim.position.set(3, 4, -2);
+  scene.add(rim);
+  const { plates } = makeWorkshop(scene),
+    machine = makeMachine(scene),
+    worker = makeWorker(scene),
+    tool = makeTool(scene),
+    effects = makeEffects(scene);
+  const camera = new T.PerspectiveCamera(38, 1, 0.018, 36),
+    ray = new T.Raycaster(),
+    ndc = new T.Vector2(),
+    plane = new T.Plane(vec(0, 1, 0), -workY);
+  const look = vec(),
+    goal = vec(),
+    focus = vec(),
+    temp = vec(),
+    tip = vec(),
+    worldHit = vec();
+  const hosts = [null, $('ppeView'), $('machineView'), $('weldView'), $('reportView')];
+  let lastFrameTime = 0,
+    lastShadow = 0,
+    stage = 0,
+    view = '',
+    reset = true,
+    width = 0,
+    height = 0,
+    quality,
+    bloom = null,
+    qualityName = '',
+    choice = 'auto',
+    intro = null,
+    lost = false;
+  const spots = [...document.querySelectorAll('.body-point')];
+  const spotPt = {
+    head: vec(0, 0.05, 0.1),
+    torso: vec(0, 0.31, 0.12),
+    hands: vec(0, -0.043, 0.015),
+    feet: vec(0, 0.085, 0.06),
+  };
+  function setQuality(name) {
+    if (!profiles[name]) return;
+    quality = profiles[name];
+    qualityName = name;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality.ratio));
+    key.shadow.mapSize.set(quality.shadow, quality.shadow);
+    if (key.shadow.map) {
+      key.shadow.map.dispose();
+      key.shadow.map = null;
+    }
+    if (bloom) {
+      bloom.dispose();
+      bloom = null;
+    }
+    if (name === 'High' && renderer.extensions.has('EXT_color_buffer_float')) bloom = createBloom(renderer);
+    width = 0;
+    scene.traverse((obj) => {
+      if (obj.material?.isMeshStandardMaterial)
+        obj.material.envMapIntensity = name === 'Low' ? 0.42 : name === 'High' ? 1.14 : 0.85;
+    });
+  }
+  setQuality($('quality').value);
+  function frame(now, dt, w, visual) {
+    if (lost) return;
+    const cameraDt = Math.min(1, Math.max(0.001, (now - lastFrameTime) / 1000));
+    lastFrameTime = now;
+    const stageChanged = stage !== state.stage;
+    if (stageChanged) {
+      stage = state.stage;
+      hosts[stage].appendChild(canvas);
+      width = 0;
+      reset = true;
+      choice = 'auto';
+      $('viewChoice').value = 'auto';
+    }
+    const host = hosts[stage],
+      W = host.clientWidth,
+      H = host.clientHeight;
+    if (!W || !H) return;
+    if (width !== W || height !== H) {
+      width = W;
+      height = H;
+      camera.aspect = W / H;
+      camera.updateProjectionMatrix();
+      renderer.setSize(W, H, false);
+      bloom?.resize(canvas.width, canvas.height);
+    }
+    if (stage === 3 && intro !== w) {
+      intro = w;
+      choice = 'auto';
+      $('viewChoice').value = 'auto';
+      reset = true;
+      effects.reset();
+    }
+    const phase = w?.phase;
+    const auto =
+      phase === 'wide'
+        ? 'wide'
+        : phase === 'approach'
+          ? 'medium'
+          : phase === 'finishing'
+            ? 'inspect'
+            : 'close';
+    view =
+      stage === 1
+        ? 'prep'
+        : stage === 2
+          ? 'machine'
+          : stage === 4
+            ? 'inspect'
+            : choice === 'auto'
+              ? auto
+              : choice;
+    if (host.dataset.view !== view) {
+      host.dataset.view = view;
+      const name = host.querySelector('.view-name');
+      if (name) name.textContent = views[view];
+    }
+    const inspect = view === 'inspect',
+      close = view === 'close';
+    const liftAway = stage === 3 && phase === 'finishing' && now - w.phaseStart < 1050;
+    const hideTool = inspect && !liftAway;
+    const x = stage === 3 && visual ? seamX(visual.x) : seamX(260),
+      z = stage === 3 && visual ? seamZ(visual.y) : 0;
+    tip.set(x, workY + 0.009 + (stage === 3 && visual ? visual.lift * 0.0008 : 0), z);
+    tool.cable.visible = tool.pivot.visible = !hideTool;
+    tool.update(tip.x, tip.y, tip.z, w?.rodLeft ?? 1, w?.wristTilt ?? 0, state.dia);
+    worker.root.visible = stage !== 2 && stage !== 4;
+    worker.update(state, w, now / 1000, tool.targets, close || inspect, hideTool, tool.orientations);
+    machine.update(state.amps);
+    plates.scale.y = state.thick / 3;
+    plates.position.y = workY * (1 - plates.scale.y);
+    const narrow = Math.max(1, 1.25 / camera.aspect);
+    if (view === 'prep') {
+      focus.set(-0.06, 0.96, 1.43);
+      goal.set(0.47, 1.28, 1.43 + 3.03 * narrow);
+    } else if (view === 'machine') {
+      focus.set(-1.7, 0.86, -0.35);
+      goal.set(-1.7 + 0.65 * narrow, 1.15 + 0.2 * narrow, -0.35 + 1.05 * narrow);
+    } else if (view === 'wide') {
+      focus.set(-0.35, 1.17, -0.39);
+      goal.set(1.93 * narrow, 1.81, 3.45 * narrow);
+    } else if (view === 'medium') {
+      focus.set(x + 0.14, 1.31, -0.06);
+      goal.set(x + 0.58 * narrow, 1.64, 1.53 * narrow);
+    } else if (inspect) {
+      const fit = Math.max(1, 1.98 / camera.aspect);
+      focus.set(0, workY, 0);
+      goal.set(0.09, workY + 0.62 * fit, 0.99 * fit);
+    } else {
+      // A wide viewport fits the entire joint in one stroke. Portrait view follows between strokes.
+      const fitsJoint = camera.aspect >= 1.65;
+      const track = fitsJoint ? 0.055 : T.MathUtils.clamp(x, -0.51, 0.51);
+      const gripHeight = (tool.targets[0].y + tool.targets[1].y) * 0.5 - workY;
+      const focusHeight = fitsJoint ? 0.195 : gripHeight * 0.64;
+      const distance = fitsJoint ? Math.max(1.15, 2.70 / camera.aspect) : 1;
+      focus.set(track, workY + focusHeight, 0.005);
+      goal.set(track + 0.035, focus.y + (0.68 - focusHeight) * distance, 0.88 * distance);
+    }
+    const speed = reset
+      ? 1
+      : stage === 3 && w.pointerDown
+        ? 0
+        : 1 - Math.exp(-cameraDt * (close ? 6.8 : 4.8));
+    camera.position.lerp(goal, speed);
+    look.lerp(focus, speed);
+    camera.lookAt(look);
+    camera.updateMatrixWorld();
+    reset = false;
+    if (stage === 1) {
+      for (const point of spots) {
+        const zone = point.dataset.zone;
+        temp.copy(spotPt[zone]);
+        worker.anchors[zone].localToWorld(temp);
+        temp.project(camera);
+        const side = zone === 'head' || zone === 'torso' ? -1 : 1;
+        const anchor = (temp.x + 1) * 50,
+          left = anchor + side * 8,
+          top = (1 - temp.y) * 50;
+        point.dataset.anchor = anchor;
+        if (!point.style.left || (Math.abs(parseFloat(point.style.left) - left) * W) / 100 > 1.8)
+          point.style.left = left + '%';
+        if (!point.style.top || (Math.abs(parseFloat(point.style.top) - top) * H) / 100 > 1.8)
+          point.style.top = top + '%';
+        point.style.setProperty('--leader', W * 0.08 + 'px');
+      }
+    }
+    effects.bead.visible = stage >= 3;
+    effects.update(now, dt, stage === 3 && !!visual?.active, tip, quality, canvas.height);
+    renderer.shadowMap.autoUpdate = false;
+    if (
+      stageChanged ||
+      now - lastShadow > (qualityName === 'Low' ? 115 : qualityName === 'High' ? 0 : 45)
+    ) {
+      renderer.shadowMap.needsUpdate = true;
+      lastShadow = now;
+    }
+    if (bloom) bloom.render(scene, camera);
+    else renderer.render(scene, camera);
+  }
+  function cast(cx, cy, rect) {
+    ndc.set(((cx - rect.left) / rect.width) * 2 - 1, (-(cy - rect.top) / rect.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+  }
+  const machineHost = hosts[2];
+  let adjusting = null;
+  machineHost.addEventListener('pointerdown', (e) => {
+    if (stage !== 2 || !e.isPrimary) return;
+    cast(e.clientX, e.clientY, machineHost.getBoundingClientRect());
+    if (!ray.intersectObject(machine.knob, true).length) return;
+    e.preventDefault();
+    machineHost.setPointerCapture(e.pointerId);
+    adjusting = { id: e.pointerId, y: e.clientY, a: state.amps };
+  });
+  machineHost.addEventListener('pointermove', (e) => {
+    if (adjusting?.id === e.pointerId)
+      setAmps(T.MathUtils.clamp(Math.round(adjusting.a + (adjusting.y - e.clientY) * 0.9), 40, 200));
+  });
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    machineHost.addEventListener(event, () => {
+      adjusting = null;
+    });
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    lost = true;
+    document.dispatchEvent(new Event('sim-context-lost'));
+  });
+  function dispose() {
+    const mats = new Set(),
+      geos = new Set(),
+      maps = new Set();
+    scene.traverse((o) => {
+      if (o.geometry) geos.add(o.geometry);
+      if (o.material) mats.add(o.material);
+      if (o.isInstancedMesh) o.dispose();
+    });
+    mats.forEach((m) => {
+      for (const k of Object.keys(m)) if (m[k]?.isTexture) maps.add(m[k]);
+      m.dispose();
+    });
+    maps.forEach((t) => t.dispose());
+    geos.forEach((g) => g.dispose());
+    key.shadow.dispose();
+    env.dispose();
+    bloom?.dispose();
+    renderer.dispose();
+    canvas.remove();
+  }
+  return {
+    frame,
+    setQuality,
+    dispose,
+    deposit: effects.deposit,
+    gap: effects.gap,
+    choose(name) {
+      choice = name;
+    },
+    reset() {
+      choice = 'auto';
+      $('viewChoice').value = 'auto';
+    },
+    castPoint(cx, cy) {
+      cast(cx, cy, hosts[3].getBoundingClientRect());
+      if (!ray.ray.intersectPlane(plane, worldHit)) return { x: -100, y: -100 };
+      return { x: worldHit.x / scaleX + 500, y: worldHit.z / scaleZ + 276 };
+    },
+    zoneAt(pt) {
+      const rect = hosts[1].getBoundingClientRect();
+      let best = null,
+        min = Infinity;
+      for (const s of spots) {
+        const x = (parseFloat(s.style.left) / 100) * rect.width,
+          y = (parseFloat(s.style.top) / 100) * rect.height;
+        const dx = Math.min(
+          Math.abs(x - (pt.x / 460) * rect.width),
+          Math.abs((Number(s.dataset.anchor) / 100) * rect.width - (pt.x / 460) * rect.width),
+        );
+        const dist = Math.hypot(dx, y - (pt.y / 395) * rect.height);
+        if (dist < min && dist < Math.max(22, rect.height * 0.09)) {
+          min = dist;
+          best = s.dataset.zone;
+        }
+      }
+      return best;
+    },
+  };
+}
