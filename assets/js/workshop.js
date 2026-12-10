@@ -176,7 +176,10 @@ export function makeWorkshop(scene) {
     for (const z of [-0.46, 0.46]) tube(g, -1.16 + i * 0.255, 0.958, z, 0.02, 0.02, 0.003, dark, 12);
   const plates = group(scene);
   const plateMat = surface(0x909caa, 0.76, [1, 1], true);
-  for (const side of [-1, 1]) box(plates, 0, 0.979, side * 0.127, 1.63, 0.042, 0.249, plateMat, 0.005);
+  const plateMeshes = [-1, 1].map((side) => box(plates, 0, 0.988, side * 0.127, 1.63, 1, 0.249, plateMat));
+  // Steel fixture support bars under plates so left overhang allows proper ground clamping.
+  const spacers = [-0.48, 0.48].map((sx) => box(scene, sx, 0.966, 0, 0.065, 1, 0.54, girder));
+
   for (let i = 0; i <= 32; i++) box(g, seamX(260 + i * 15), workY + 0.001, 0, 0.023, 0.002, 0.003, stripe);
   for (const [x, txt] of [
     [seamX(260), 'MULAI'],
@@ -185,31 +188,62 @@ export function makeWorkshop(scene) {
     const tag = label(g, x, 1.001, 0.198, 0.18, 0.045, graphic('#354047', txt, '#f2d69b'));
     tag.rotation.x = -Math.PI / 2;
   }
-  // Ground clamp with a spring, pivot pin and connected return lead.
-  box(g, -0.855, 0.99, 0.16, 0.11, 0.016, 0.11, steel);
-  const clamp = group(g, -0.9, 0.99, 0.16);
-  for (const sign of [-1, 1]) {
-    box(clamp, 0.015, 0.016 * sign, 0, 0.1, 0.016, 0.046, brass, 0.004);
-    const grip = box(clamp, -0.095, 0.022 * sign, 0, 0.13, 0.018, 0.052, rubber, 0.007);
-    grip.rotation.z = -sign * 0.12;
-  }
-  const pin = tube(clamp, -0.058, 0.01, 0.023, 0.019, 0.019, 0.052, bright);
+
+  // Ground clamp gripping the left steel plate edge (-0.815) cleanly clear of MULAI label.
+  const clamp = group(scene, -0.852, 0.988, 0.065);
+  const upperJaw = group(clamp, 0, 0.012, 0);
+  box(upperJaw, 0.045, 0.007, 0, 0.125, 0.013, 0.042, brass, 0.004);
+  box(upperJaw, 0.09, 0.001, 0, 0.042, 0.01, 0.044, amber, 0.002);
+  const upperGrip = box(upperJaw, -0.06, 0.016, 0, 0.105, 0.02, 0.046, rubber, 0.007);
+  upperGrip.rotation.z = -0.24;
+
+  const lowerJaw = group(clamp, 0, -0.012, 0);
+  box(lowerJaw, 0.045, -0.007, 0, 0.125, 0.013, 0.042, brass, 0.004);
+  box(lowerJaw, 0.09, -0.001, 0, 0.042, 0.01, 0.044, amber, 0.002);
+  const lowerGrip = box(lowerJaw, -0.06, -0.006, 0, 0.105, 0.02, 0.046, rubber, 0.007);
+  lowerGrip.rotation.z = 0.06;
+
+  // Pivot pin, spring coil, and copper shunt strap on the clamp hinge.
+  const pin = tube(clamp, 0, 0, 0, 0.015, 0.015, 0.056, bright);
   pin.rotation.x = Math.PI / 2;
+  const springCoil = tube(clamp, -0.018, 0, 0, 0.014, 0.014, 0.046, steel);
+  springCoil.rotation.x = Math.PI / 2;
+
   wire(
     g,
     [
-      [-1.055, 0.99, 0.16],
-      [-1.38, 0.97, 0.19],
-      [-1.46, 0.29, 0.16],
+      [-0.96, 0.972, 0.065],
+      [-1.32, 0.945, 0.11],
+      [-1.46, 0.29, 0.14],
       [-1.59, 0.1, -0.17],
-      [-1.64, 0.72, 0.06],
-      [-1.64, 0.762, -0.025],
+      [-1.64, 0.72, 0.04],
+      [-1.64, 0.762, -0.04],
     ],
     0.016,
     rubber,
   );
   batch(g);
-  return { plates };
+
+  function updatePlate(thick) {
+    const plateH = 0.015 + (thick / 6) * 0.018;
+    const plateCenter = workY - plateH * 0.5;
+    const plateBottom = workY - plateH;
+    for (const m of plateMeshes) {
+      m.scale.y = plateH;
+      m.position.y = plateCenter;
+    }
+    const spacerH = Math.max(0.004, plateBottom - 0.956);
+    for (const s of spacers) {
+      s.scale.y = spacerH;
+      s.position.y = 0.956 + spacerH * 0.5;
+    }
+    // Keep upper jaw clamped tight onto top (workY) and lower jaw tight against bottom (plateBottom).
+    clamp.position.y = plateCenter;
+    upperJaw.position.y = plateH * 0.5 + 0.002;
+    lowerJaw.position.y = -plateH * 0.5 - 0.002;
+  }
+  updatePlate(3);
+  return { plates, updatePlate };
 }
 
 export function makeMachine(scene) {

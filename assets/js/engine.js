@@ -8,18 +8,19 @@ import { createBloom } from './bloom.js';
 
 const profiles = {
   Low: { ratio: 0.85, shadow: 256, sparks: 32, smoke: 8 },
-  Medium: { ratio: 1.35, shadow: 1024, sparks: 85, smoke: 23 },
-  High: { ratio: 1.9, shadow: 2048, sparks: 160, smoke: 42 },
+  Medium: { ratio: 1.35, shadow: 1024, sparks: 90, smoke: 24 },
+  High: { ratio: 1.9, shadow: 2048, sparks: 170, smoke: 44 },
 };
 const views = {
   prep: 'Ruang APD',
   machine: 'Panel inverter',
   wide: 'Bengkel',
-  medium: 'Meja kerja',
-  close: 'Kedua tangan',
+  welder: 'Welder 3/4',
+  close: 'Detail rigi',
   inspect: 'Inspeksi rigi',
 };
 const $ = (id) => document.getElementById(id);
+
 export function createEngine(state, setAmps) {
   const canvas = document.createElement('canvas');
   canvas.className = 'three-surface';
@@ -34,15 +35,18 @@ export function createEngine(state, setAmps) {
   renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
+
   const scene = new T.Scene();
   scene.background = new T.Color(0x63747b);
   scene.fog = new T.FogExp2(0x73838a, 0.048);
+
   const pmrem = new T.PMREMGenerator(renderer),
     room = new RoomEnvironment(),
     env = pmrem.fromScene(room, 0.035);
   pmrem.dispose();
   room.dispose();
   scene.environment = env.texture;
+
   const sky = new T.HemisphereLight(0xe5f0f2, 0xaa9279, 1.26);
   scene.add(sky);
   const key = new T.DirectionalLight(0xffe8b9, 3.15);
@@ -56,15 +60,28 @@ export function createEngine(state, setAmps) {
   const rim = new T.DirectionalLight(0xbddef9, 1.72);
   rim.position.set(3, 4, -2);
   scene.add(rim);
-  const { plates } = makeWorkshop(scene),
+
+  const { plates, updatePlate } = makeWorkshop(scene),
     machine = makeMachine(scene),
     worker = makeWorker(scene),
     tool = makeTool(scene),
     effects = makeEffects(scene);
+
+  // Subtle target reticle ring on plate during slag chipping & wire brushing.
+  const reticle = new T.Mesh(
+    new T.RingGeometry(0.022, 0.03, 28),
+    new T.MeshBasicMaterial({ color: 0xffb35c, side: T.DoubleSide, transparent: true, opacity: 0.85 }),
+  );
+  reticle.rotation.x = -Math.PI / 2;
+  reticle.position.y = workY + 0.006;
+  reticle.visible = false;
+  scene.add(reticle);
+
   const camera = new T.PerspectiveCamera(38, 1, 0.018, 36),
     ray = new T.Raycaster(),
     ndc = new T.Vector2(),
     plane = new T.Plane(vec(0, 1, 0), -workY);
+
   const look = vec(),
     goal = vec(),
     focus = vec(),
@@ -73,9 +90,11 @@ export function createEngine(state, setAmps) {
     worldHit = vec();
   const host = $('scene');
   host.prepend(canvas);
+
   let yaw = 0,
-    pitch = 0;
-  let lastFrameTime = 0,
+    pitch = 0,
+    inspectZoom = 0.85,
+    lastFrameTime = 0,
     lastShadow = 0,
     stage = -1,
     view = '',
@@ -87,14 +106,17 @@ export function createEngine(state, setAmps) {
     qualityName = '',
     choice = 'auto',
     intro = null,
-    lost = false;
+    lost = false,
+    lastThick = -1;
+
   const spots = [...document.querySelectorAll('.body-point')];
   const spotPt = {
     head: vec(0, 0.05, 0.1),
-    torso: vec(0, 0.31, 0.12),
+    torso: vec(0, 0.31, 0.14),
     hands: vec(0, -0.043, 0.015),
     feet: vec(0, 0.085, 0.06),
   };
+
   function setQuality(name) {
     if (!profiles[name]) return;
     quality = profiles[name];
@@ -117,19 +139,23 @@ export function createEngine(state, setAmps) {
     });
   }
   setQuality(state.quality);
+
   function frame(now, dt, w, visual) {
     if (lost) return;
     const cameraDt = Math.min(1, Math.max(0.001, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
+
     const stageChanged = stage !== state.stage;
     if (stageChanged) {
       stage = state.stage;
-      yaw = 0;
-      pitch = 0;
+      yaw = stage === 6 ? 0.18 : 0;
+      pitch = stage === 6 ? -0.08 : 0;
+      inspectZoom = 0.82;
       width = 0;
       reset = true;
-      choice = 'auto';
+      if (stage < 3 || stage === 6) choice = 'auto';
     }
+
     const W = host.clientWidth,
       H = host.clientHeight;
     if (!W || !H) return;
@@ -141,22 +167,15 @@ export function createEngine(state, setAmps) {
       renderer.setSize(W, H, false);
       bloom?.resize(canvas.width, canvas.height);
     }
+
     if (stage === 3 && intro !== w) {
       intro = w;
       choice = 'auto';
-
       reset = true;
       effects.reset();
     }
-    const phase = w?.phase;
-    const auto =
-      phase === 'wide'
-        ? 'wide'
-        : phase === 'approach'
-          ? 'medium'
-          : phase === 'finishing'
-            ? 'inspect'
-            : 'close';
+
+    const inWork = stage === 3 || stage === 4 || stage === 5;
     view =
       stage === 0
         ? 'wide'
@@ -164,78 +183,119 @@ export function createEngine(state, setAmps) {
           ? 'prep'
           : stage === 2
             ? 'machine'
-            : stage >= 4
+            : stage === 6
               ? 'inspect'
               : choice === 'auto'
-                ? auto
+                ? 'welder'
                 : choice;
+
     if (host.dataset.view !== view) {
       host.dataset.view = view;
       const name = host.querySelector('.view-name');
-      if (name) name.textContent = views[view];
+      if (name) name.textContent = views[view] || '';
     }
-    const inspect = view === 'inspect',
-      close = view === 'close';
-    const liftAway = stage === 3 && phase === 'finishing' && now - w.phaseStart < 1050;
-    const hideTool = inspect && !liftAway;
-    const x = stage === 3 && visual ? seamX(visual.x) : seamX(260),
-      z = stage === 3 && visual ? seamZ(visual.y) : 0;
-    tip.set(x, workY + 0.009 + (stage === 3 && visual ? visual.lift * 0.0008 : 0), z);
-    tool.cable.visible = tool.pivot.visible = !hideTool;
-    tool.update(tip.x, tip.y, tip.z, w?.rodLeft ?? 1, w?.wristTilt ?? 0, state.dia);
-    worker.root.visible = stage !== 2 && stage < 4;
-    worker.update(state, w, now / 1000, tool.targets, close || inspect, hideTool, tool.orientations);
+
+    const inspect = view === 'inspect';
+    const hideBody = inspect;
+    const hideTool = !inWork;
+    const mode = stage === 4 ? 'chip' : stage === 5 ? 'brush' : 'weld';
+
+    const x = inWork && visual ? seamX(visual.x) : seamX(260),
+      z = inWork && visual ? seamZ(visual.y) : 0;
+    const liftY = inWork && visual ? visual.lift * 0.0008 : 0;
+    tip.set(x, workY + 0.009 + liftY, z);
+
+    tool.pivot.visible = !hideTool;
+    tool.cable.visible = stage === 3;
+    tool.update(
+      mode,
+      tip.x,
+      tip.y,
+      tip.z,
+      w?.rodLeft ?? 1,
+      w?.wristTilt ?? 0,
+      state.dia,
+      state.stance,
+      visual?.actionPhase ?? 0,
+      visual?.strikeFlash ?? 0,
+    );
+
+    reticle.visible = stage === 4 || stage === 5;
+    if (reticle.visible) {
+      reticle.position.set(x, workY + 0.007, z);
+      reticle.scale.setScalar(0.95 + Math.sin(now * 0.009) * 0.12);
+      reticle.material.color.setHex(stage === 4 ? 0xffaa55 : 0x7be0c3);
+    }
+
+    worker.root.visible = stage !== 2 && stage !== 6;
+    worker.update(
+      state,
+      w,
+      now / 1000,
+      inWork ? tool.targets : null,
+      hideBody,
+      hideTool && stage !== 0 && stage !== 1,
+      tool.orientations,
+      tool.poses,
+    );
+
     machine.update(state.amps);
-    plates.scale.y = state.thick / 3;
-    plates.position.y = workY * (1 - plates.scale.y);
+    if (lastThick !== state.thick) {
+      lastThick = state.thick;
+      updatePlate(state.thick);
+    }
+
     const narrow = Math.max(1, 1.25 / camera.aspect);
     if (view === 'prep') {
-      focus.set(-0.06, 0.96, 1.43);
-      goal.set(0.47, 1.28, 1.43 + 3.03 * narrow);
+      focus.set(-0.06, 0.98, 1.43);
+      goal.set(0.45, 1.32, 1.43 + 3.05 * narrow);
     } else if (view === 'machine') {
       focus.set(-1.7, 0.86, -0.35);
       goal.set(-1.7 + 0.65 * narrow, 1.15 + 0.2 * narrow, -0.35 + 1.05 * narrow);
     } else if (view === 'wide') {
-      focus.set(-0.35, 1.17, -0.39);
-      goal.set(1.93 * narrow, 1.81, 3.45 * narrow);
-    } else if (view === 'medium') {
-      focus.set(x + 0.14, 1.31, -0.06);
-      goal.set(x + 0.58 * narrow, 1.64, 1.53 * narrow);
+      focus.set(-0.22, 1.17, -0.25);
+      goal.set(1.68 * narrow, 1.85, 2.95 * narrow);
     } else if (inspect) {
-      const fit = Math.max(1, 1.98 / camera.aspect);
-      focus.set(0, workY, 0);
-      goal.set(0.09, workY + 0.62 * fit, 0.99 * fit);
+      const fit = Math.max(1, 1.85 / camera.aspect) * inspectZoom;
+      focus.set(0, workY + 0.008, 0);
+      goal.set(0.12, workY + 0.56 * fit, 0.92 * fit);
+    } else if (view === 'close') {
+      const track = T.MathUtils.clamp(x, -0.46, 0.46);
+      focus.set(track, workY + 0.14, -0.04);
+      goal.set(track + 0.14 * narrow, workY + 0.52, 1.12 * narrow);
     } else {
-      // A wide viewport fits the entire joint in one stroke. Portrait view follows between strokes.
-      const fitsJoint = camera.aspect >= 1.65;
-      const track = fitsJoint ? 0.055 : T.MathUtils.clamp(x, -0.51, 0.51);
-      const gripHeight = (tool.targets[0].y + tool.targets[1].y) * 0.5 - workY;
-      const focusHeight = fitsJoint ? 0.195 : gripHeight * 0.64;
-      const distance = fitsJoint ? Math.max(1.15, 2.7 / camera.aspect) : 1;
-      focus.set(track, workY + 0.27, -0.1);
-      goal.set(track + 0.5, workY + 0.85, 1.75 * Math.max(1, 1.6 / camera.aspect));
+      // 'welder': Balanced 3/4 view showing full plate, ground clamp, arc, AND full welder upper body/helmet/arms!
+      const track = T.MathUtils.clamp(x * 0.55, -0.32, 0.32);
+      focus.set(track, workY + 0.22, -0.08);
+      goal.set(track + 0.22 * narrow, workY + 0.76, 1.78 * narrow);
     }
+
     if (stage === 0) {
       focus.set(-1.0, 1.16, -0.46);
       goal.set(1.8, 2.05, 3.25);
     }
+
     if (stage >= 3) {
       temp.copy(goal).sub(focus);
       const radius = temp.length(),
         az = Math.atan2(temp.x, temp.z) + yaw;
-      const elevation = T.MathUtils.clamp(Math.asin(temp.y / radius) + pitch, 0.2, 1.35);
+      const minElev = stage === 6 ? 0.14 : 0.2;
+      const maxElev = stage === 6 ? 1.42 : 1.25;
+      const elevation = T.MathUtils.clamp(Math.asin(temp.y / radius) + pitch, minElev, maxElev);
       goal.set(
         focus.x + radius * Math.cos(elevation) * Math.sin(az),
         focus.y + radius * Math.sin(elevation),
         focus.z + radius * Math.cos(elevation) * Math.cos(az),
       );
     }
-    const speed = reset ? 1 : 1 - Math.exp(-cameraDt * (close ? 6.8 : 4.8));
+
+    const speed = reset ? 1 : 1 - Math.exp(-cameraDt * (view === 'close' ? 6.8 : 5.2));
     camera.position.lerp(goal, speed);
     look.lerp(focus, speed);
     camera.lookAt(look);
     camera.updateMatrixWorld();
     reset = false;
+
     if (stage === 1) {
       for (const point of spots) {
         const zone = point.dataset.zone;
@@ -254,10 +314,19 @@ export function createEngine(state, setAmps) {
         point.style.setProperty('--leader', W * 0.08 + 'px');
       }
     }
-    effects.bead.visible = stage >= 3;
-    if (stageChanged && stage === 5) effects.cover();
-    if (stage !== 5) effects.clean(99, 'hide');
-    effects.update(now, dt, stage === 3 && !!visual?.active, tip, quality, canvas.height);
+
+    const showWeld = stage >= 3;
+    effects.bead.visible = effects.slag.visible = effects.haz.visible = effects.spatter.visible = showWeld;
+    effects.update(
+      now,
+      dt,
+      stage === 3 && !!visual?.active,
+      tip,
+      quality,
+      canvas.height,
+      w?.f ?? 1,
+    );
+
     renderer.shadowMap.autoUpdate = false;
     if (
       stageChanged ||
@@ -269,10 +338,12 @@ export function createEngine(state, setAmps) {
     if (bloom) bloom.render(scene, camera);
     else renderer.render(scene, camera);
   }
+
   function cast(cx, cy, rect) {
     ndc.set(((cx - rect.left) / rect.width) * 2 - 1, (-(cy - rect.top) / rect.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
   }
+
   const machineHost = host;
   let adjusting = null;
   machineHost.addEventListener('pointerdown', (e) => {
@@ -291,11 +362,13 @@ export function createEngine(state, setAmps) {
     machineHost.addEventListener(event, () => {
       adjusting = null;
     });
+
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     lost = true;
     document.dispatchEvent(new Event('sim-context-lost'));
   });
+
   function dispose() {
     const mats = new Set(),
       geos = new Set(),
@@ -317,19 +390,34 @@ export function createEngine(state, setAmps) {
     renderer.dispose();
     canvas.remove();
   }
+
   return {
     orbit(dx, dy) {
-      yaw = T.MathUtils.clamp(yaw + dx, -0.65, 0.65);
-      pitch = T.MathUtils.clamp(pitch + dy, -0.28, 0.4);
+      const limYaw = stage === 6 ? 1.55 : 0.72;
+      const limPitchLo = stage === 6 ? -0.25 : -0.24;
+      const limPitchHi = stage === 6 ? 0.65 : 0.42;
+      yaw = T.MathUtils.clamp(yaw + dx, -limYaw, limYaw);
+      pitch = T.MathUtils.clamp(pitch + dy, limPitchLo, limPitchHi);
+    },
+    zoomInspect(delta) {
+      inspectZoom = T.MathUtils.clamp(inspectZoom + delta, 0.36, 1.45);
     },
     frame,
     setQuality,
     dispose,
     deposit: effects.deposit,
-    clean: effects.clean,
     gap: effects.gap,
+    spawnStrike: effects.spawnStrike,
+    chipAt: effects.chipAt,
+    brushAt: effects.brushAt,
+    getCleaningStats: effects.getCleaningStats,
+    nextTarget: effects.nextTarget,
+    resetEffects: effects.reset,
     choose(name) {
       choice = name;
+    },
+    getChoice() {
+      return choice === 'auto' ? 'welder' : choice;
     },
     reset() {
       choice = 'auto';
