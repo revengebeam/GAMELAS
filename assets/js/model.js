@@ -75,39 +75,79 @@ export function wire(p, coords, r, mat, steps = 24) {
   const curve = new T.CatmullRomCurve3(coords.map((v) => vec(...v)));
   return mesh(p, new T.TubeGeometry(curve, steps, r, 7, false), mat, 0, 0, 0);
 }
-export function canvasMap(w, h, draw) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new T.CanvasTexture(c);
-  t.colorSpace = T.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
+export function pixelMap(w, h, sample) {
+  const data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const rgb = sample(x, y),
+        i = (y * w + x) * 4;
+      data[i] = rgb >> 16;
+      data[i + 1] = rgb >> 8;
+      data[i + 2] = rgb;
+      data[i + 3] = 255;
+    }
+  const map = new T.DataTexture(data, w, h);
+  map.colorSpace = T.SRGBColorSpace;
+  map.needsUpdate = true;
+  map.magFilter = T.LinearFilter;
+  return map;
 }
-export function label(p, x, y, z, w, h, draw, opts = {}) {
-  const map = canvasMap(opts.res || 512, Math.max(32, Math.round(((opts.res || 512) * h) / w)), draw);
-  const mat = new T.MeshBasicMaterial({
-    map,
-    transparent: true,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
+const letters = {
+  0: [0, 0, 0, 60, 36, 102, 102, 118, 102, 102, 36, 60, 0, 0, 0],
+  1: [0, 0, 0, 30, 24, 24, 24, 24, 24, 24, 24, 126, 0, 0, 0],
+  2: [0, 0, 0, 60, 98, 96, 96, 48, 24, 12, 6, 126, 0, 0, 0],
+  3: [0, 0, 0, 60, 98, 96, 96, 24, 96, 96, 98, 60, 0, 0, 0],
+  4: [0, 0, 0, 48, 56, 56, 52, 54, 50, 126, 48, 48, 0, 0, 0],
+  5: [0, 0, 0, 62, 6, 6, 62, 112, 96, 96, 114, 60, 0, 0, 0],
+  6: [0, 0, 0, 60, 12, 6, 62, 102, 102, 102, 102, 60, 0, 0, 0],
+  7: [0, 0, 0, 126, 96, 112, 48, 48, 24, 24, 24, 12, 0, 0, 0],
+  8: [0, 0, 0, 60, 102, 102, 102, 24, 102, 102, 102, 60, 0, 0, 0],
+  9: [0, 0, 0, 60, 102, 102, 102, 102, 124, 96, 48, 60, 0, 0, 0],
+  A: [0, 0, 0, 24, 24, 24, 60, 60, 36, 60, 102, 102, 0, 0, 0],
+  B: [0, 0, 0, 62, 102, 102, 102, 30, 102, 102, 102, 62, 0, 0, 0],
+  C: [0, 0, 0, 56, 76, 6, 6, 6, 6, 6, 76, 56, 0, 0, 0],
+  D: [0, 0, 0, 30, 54, 102, 102, 102, 102, 102, 54, 30, 0, 0, 0],
+  E: [0, 0, 0, 126, 6, 6, 6, 62, 6, 6, 6, 126, 0, 0, 0],
+  F: [0, 0, 0, 126, 6, 6, 6, 62, 6, 6, 6, 6, 0, 0, 0],
+  G: [0, 0, 0, 56, 76, 6, 6, 6, 118, 102, 108, 120, 0, 0, 0],
+  H: [0, 0, 0, 102, 102, 102, 102, 126, 102, 102, 102, 102, 0, 0, 0],
+  I: [0, 0, 0, 126, 24, 24, 24, 24, 24, 24, 24, 126, 0, 0, 0],
+  J: [0, 0, 0, 120, 96, 96, 96, 96, 96, 96, 98, 60, 0, 0, 0],
+  K: [0, 0, 0, 102, 102, 54, 30, 30, 54, 38, 102, 198, 0, 0, 0],
+  L: [0, 0, 0, 6, 6, 6, 6, 6, 6, 6, 6, 126, 0, 0, 0],
+  M: [0, 0, 0, 66, 102, 126, 126, 126, 102, 102, 102, 102, 0, 0, 0],
+  N: [0, 0, 0, 102, 110, 110, 110, 126, 118, 118, 118, 102, 0, 0, 0],
+  O: [0, 0, 0, 60, 36, 102, 102, 102, 102, 102, 36, 60, 0, 0, 0],
+  P: [0, 0, 0, 62, 102, 102, 102, 62, 6, 6, 6, 6, 0, 0, 0],
+  Q: [0, 0, 0, 60, 36, 102, 102, 102, 102, 102, 36, 60, 32, 0, 0],
+  R: [0, 0, 0, 62, 102, 102, 102, 30, 54, 102, 102, 198, 0, 0, 0],
+  S: [0, 0, 0, 60, 70, 6, 14, 60, 112, 96, 98, 60, 0, 0, 0],
+  T: [0, 0, 0, 126, 24, 24, 24, 24, 24, 24, 24, 24, 0, 0, 0],
+  U: [0, 0, 0, 102, 102, 102, 102, 102, 102, 102, 102, 60, 0, 0, 0],
+  V: [0, 0, 0, 102, 102, 36, 36, 60, 60, 60, 24, 24, 0, 0, 0],
+  W: [0, 0, 0, 99, 99, 107, 107, 118, 54, 54, 54, 54, 0, 0, 0],
+  X: [0, 0, 0, 102, 36, 60, 24, 24, 24, 60, 36, 102, 0, 0, 0],
+  Y: [0, 0, 0, 195, 102, 102, 60, 60, 24, 24, 24, 24, 0, 0, 0],
+  Z: [0, 0, 0, 126, 96, 48, 48, 24, 12, 12, 6, 126, 0, 0, 0],
+  ' ': [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  '/': [0, 0, 0, 64, 32, 32, 16, 16, 8, 8, 4, 4, 2, 0, 0],
+  '-': [0, 0, 0, 0, 0, 0, 0, 60, 60, 0, 0, 0, 0, 0, 0],
+};
+export function graphic(bg, text, ink = '#efdfbd') {
+  const paper = parseInt(bg.slice(1), 16),
+    color = parseInt(ink.slice(1), 16);
+  return pixelMap(text.length * 8 + 4, 17, (x, y) => {
+    const col = x - 2,
+      row = 15 - y,
+      glyph = letters[text[Math.floor(col / 8)]];
+    return glyph && glyph[row] & (1 << col % 8) ? color : paper;
   });
-  const m = mesh(p, new T.PlaneGeometry(w, h), mat, x, y, z);
-  m.castShadow = false;
-  return m;
 }
-export function graphic(bg, words, ink = '#f0e9d7') {
-  return (c, w, h) => {
-    c.fillStyle = bg;
-    c.fillRect(0, 0, w, h);
-    c.fillStyle = ink;
-    c.font = 'bold ' + Math.floor(h * 0.72) + 'px sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(words, w / 2, h * 0.54, w * 0.92);
-  };
+export function label(p, x, y, z, w, h, map) {
+  const material = new T.MeshBasicMaterial({ map });
+  const obj = mesh(p, new T.PlaneGeometry(w, h), material, x, y, z);
+  obj.castShadow = false;
+  return obj;
 }
 // Combine repeated workshop pieces once, keeping moving joints and controls separate.
 export function batch(root) {

@@ -8,7 +8,7 @@ import {
   finish,
   label,
   graphic,
-  canvasMap,
+  pixelMap,
   batch,
   steel,
   dark,
@@ -24,28 +24,11 @@ function surface(base, metal, repeat, grain) {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  const map = canvasMap(512, 512, (c, w, h) => {
-    const data = c.createImageData(w, h);
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4,
-          v = Math.round(177 + random() * 38 + 12 * Math.sin(x / 31) * Math.cos(y / 45));
-        data.data[i] = v;
-        data.data[i + 1] = v;
-        data.data[i + 2] = v;
-        data.data[i + 3] = 255;
-      }
-    c.putImageData(data, 0, 0);
-    for (let n = 0; n < 550; n++) {
-      c.strokeStyle = n % 4 ? 'rgba(30,28,25,.11)' : 'rgba(255,255,255,.28)';
-      c.lineWidth = random() + 0.3;
-      const x = random() * w,
-        y = random() * h;
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(x + random() * (grain ? 120 : 13), y + random() * 4);
-      c.stroke();
-    }
+  const map = pixelMap(256, 256, (x, y) => {
+    const v = Math.round(
+      178 + random() * 34 + 12 * Math.sin(x / 17) * Math.cos(y / 29) + (grain ? 10 * Math.sin(y * 1.7) : 0),
+    );
+    return v * 0x010101;
   });
   map.wrapS = map.wrapT = T.RepeatWrapping;
   map.repeat.set(...repeat);
@@ -59,19 +42,15 @@ function surface(base, metal, repeat, grain) {
   });
 }
 function hazard(parent, x, y, z, w) {
-  label(parent, x, y, z, w, 0.095, (c, W, H) => {
-    c.fillStyle = '#db9b41';
-    c.fillRect(0, 0, W, H);
-    c.fillStyle = '#242a2d';
-    for (let i = -H; i < W + H; i += H * 1.7) {
-      c.beginPath();
-      c.moveTo(i, 0);
-      c.lineTo(i + H * 0.85, 0);
-      c.lineTo(i, H);
-      c.lineTo(i - H * 0.85, H);
-      c.fill();
-    }
-  });
+  label(
+    parent,
+    x,
+    y,
+    z,
+    w,
+    0.095,
+    pixelMap(128, 16, (u, v) => ((u + v) % 28 < 14 ? 0xdb9b41 : 0x242a2d)),
+  );
 }
 function cabinet(g, x, z) {
   const blue = finish(0x44575a, 0.52, 0.58);
@@ -294,10 +273,8 @@ export function makeMachine(scene) {
       if (last === amps) return;
       last = amps;
       knob.rotation.z = ((135 - ((amps - 40) / 160) * 270) * Math.PI) / 180;
-      const map = display.material.map,
-        c = map.image.getContext('2d');
-      graphic('#102024', amps + ' A', '#ffb55a')(c, c.canvas.width, c.canvas.height);
-      map.needsUpdate = true;
+      display.material.map.dispose();
+      display.material.map = graphic('#102024', amps + ' A', '#ffb55a');
     },
   };
 }

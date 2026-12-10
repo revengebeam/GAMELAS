@@ -71,10 +71,13 @@ export function createEngine(state, setAmps) {
     temp = vec(),
     tip = vec(),
     worldHit = vec();
-  const hosts = [null, $('ppeView'), $('machineView'), $('weldView'), $('reportView')];
+  const host = $('scene');
+  host.prepend(canvas);
+  let yaw = 0,
+    pitch = 0;
   let lastFrameTime = 0,
     lastShadow = 0,
-    stage = 0,
+    stage = -1,
     view = '',
     reset = true,
     width = 0,
@@ -113,7 +116,7 @@ export function createEngine(state, setAmps) {
         obj.material.envMapIntensity = name === 'Low' ? 0.42 : name === 'High' ? 1.14 : 0.85;
     });
   }
-  setQuality($('quality').value);
+  setQuality(state.quality);
   function frame(now, dt, w, visual) {
     if (lost) return;
     const cameraDt = Math.min(1, Math.max(0.001, (now - lastFrameTime) / 1000));
@@ -121,14 +124,13 @@ export function createEngine(state, setAmps) {
     const stageChanged = stage !== state.stage;
     if (stageChanged) {
       stage = state.stage;
-      hosts[stage].appendChild(canvas);
+      yaw = 0;
+      pitch = 0;
       width = 0;
       reset = true;
       choice = 'auto';
-      $('viewChoice').value = 'auto';
     }
-    const host = hosts[stage],
-      W = host.clientWidth,
+    const W = host.clientWidth,
       H = host.clientHeight;
     if (!W || !H) return;
     if (width !== W || height !== H) {
@@ -142,7 +144,7 @@ export function createEngine(state, setAmps) {
     if (stage === 3 && intro !== w) {
       intro = w;
       choice = 'auto';
-      $('viewChoice').value = 'auto';
+
       reset = true;
       effects.reset();
     }
@@ -156,15 +158,17 @@ export function createEngine(state, setAmps) {
             ? 'inspect'
             : 'close';
     view =
-      stage === 1
-        ? 'prep'
-        : stage === 2
-          ? 'machine'
-          : stage === 4
-            ? 'inspect'
-            : choice === 'auto'
-              ? auto
-              : choice;
+      stage === 0
+        ? 'wide'
+        : stage === 1
+          ? 'prep'
+          : stage === 2
+            ? 'machine'
+            : stage === 4
+              ? 'inspect'
+              : choice === 'auto'
+                ? auto
+                : choice;
     if (host.dataset.view !== view) {
       host.dataset.view = view;
       const name = host.querySelector('.view-name');
@@ -207,15 +211,26 @@ export function createEngine(state, setAmps) {
       const track = fitsJoint ? 0.055 : T.MathUtils.clamp(x, -0.51, 0.51);
       const gripHeight = (tool.targets[0].y + tool.targets[1].y) * 0.5 - workY;
       const focusHeight = fitsJoint ? 0.195 : gripHeight * 0.64;
-      const distance = fitsJoint ? Math.max(1.15, 2.70 / camera.aspect) : 1;
+      const distance = fitsJoint ? Math.max(1.15, 2.7 / camera.aspect) : 1;
       focus.set(track, workY + focusHeight, 0.005);
       goal.set(track + 0.035, focus.y + (0.68 - focusHeight) * distance, 0.88 * distance);
     }
-    const speed = reset
-      ? 1
-      : stage === 3 && w.pointerDown
-        ? 0
-        : 1 - Math.exp(-cameraDt * (close ? 6.8 : 4.8));
+    if (stage === 0) {
+      focus.set(-1.0, 1.16, -0.46);
+      goal.set(1.8, 2.05, 3.25);
+    }
+    if (stage >= 3) {
+      temp.copy(goal).sub(focus);
+      const radius = temp.length(),
+        az = Math.atan2(temp.x, temp.z) + yaw;
+      const elevation = T.MathUtils.clamp(Math.asin(temp.y / radius) + pitch, 0.2, 1.35);
+      goal.set(
+        focus.x + radius * Math.cos(elevation) * Math.sin(az),
+        focus.y + radius * Math.sin(elevation),
+        focus.z + radius * Math.cos(elevation) * Math.cos(az),
+      );
+    }
+    const speed = reset ? 1 : 1 - Math.exp(-cameraDt * (close ? 6.8 : 4.8));
     camera.position.lerp(goal, speed);
     look.lerp(focus, speed);
     camera.lookAt(look);
@@ -256,10 +271,10 @@ export function createEngine(state, setAmps) {
     ndc.set(((cx - rect.left) / rect.width) * 2 - 1, (-(cy - rect.top) / rect.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
   }
-  const machineHost = hosts[2];
+  const machineHost = host;
   let adjusting = null;
   machineHost.addEventListener('pointerdown', (e) => {
-    if (stage !== 2 || !e.isPrimary) return;
+    if (state.paused || stage !== 2 || e.target !== canvas || !e.isPrimary) return;
     cast(e.clientX, e.clientY, machineHost.getBoundingClientRect());
     if (!ray.intersectObject(machine.knob, true).length) return;
     e.preventDefault();
@@ -301,6 +316,10 @@ export function createEngine(state, setAmps) {
     canvas.remove();
   }
   return {
+    orbit(dx, dy) {
+      yaw = T.MathUtils.clamp(yaw + dx, -0.65, 0.65);
+      pitch = T.MathUtils.clamp(pitch + dy, -0.28, 0.4);
+    },
     frame,
     setQuality,
     dispose,
@@ -311,15 +330,14 @@ export function createEngine(state, setAmps) {
     },
     reset() {
       choice = 'auto';
-      $('viewChoice').value = 'auto';
     },
     castPoint(cx, cy) {
-      cast(cx, cy, hosts[3].getBoundingClientRect());
+      cast(cx, cy, host.getBoundingClientRect());
       if (!ray.ray.intersectPlane(plane, worldHit)) return { x: -100, y: -100 };
       return { x: worldHit.x / scaleX + 500, y: worldHit.z / scaleZ + 276 };
     },
     zoneAt(pt) {
-      const rect = hosts[1].getBoundingClientRect();
+      const rect = host.getBoundingClientRect();
       let best = null,
         min = Infinity;
       for (const s of spots) {

@@ -7,13 +7,11 @@ import {
   wire,
   vec,
   finish,
-  canvasMap,
+  pixelMap,
   steel,
   rubber,
   bright,
   brass,
-  graphic,
-  label,
 } from './model.js';
 
 const cloth = finish(0x425d69, 0.04, 0.88),
@@ -36,19 +34,7 @@ const UP = vec(0, 1, 0),
   mid = vec(),
   end = vec(),
   offset = vec();
-const weave = canvasMap(128, 128, (ctx, w, h) => {
-  let seed = 46213;
-  const im = ctx.createImageData(w, h);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const k = (y * w + x) * 4,
-        v = 194 + Math.round((seed / 4294967296) * 44) + ((x + y) % 3 === 0 ? 16 : 0);
-      im.data[k] = im.data[k + 1] = im.data[k + 2] = v;
-      im.data[k + 3] = 255;
-    }
-  ctx.putImageData(im, 0, 0);
-});
+const weave = pixelMap(96, 96, (x, y) => (202 + ((x + y) % 3) * 12 + ((x * y) % 11)) * 0x010101);
 weave.wrapS = weave.wrapT = T.RepeatWrapping;
 weave.repeat.set(3, 3);
 for (const m of [cloth, shadows, pants, leather, leatherDark]) {
